@@ -117,6 +117,11 @@ public static class BlueprintRecommender
                             if (avgDespair > 30) score += 20;
                             else score += 5;
                             break;
+                        case "coldstorage":
+                            int perishableCount = camp?.Storage.OfType<FoodItem>().Count(f => !f.IsNonPerishable) ?? 0;
+                            if (metrics.ColdStorageLevel < 2 && perishableCount >= 2) score += 32;
+                            else if (metrics.ColdStorageLevel == 0) score += 16;
+                            break;
                     }
                     break;
 

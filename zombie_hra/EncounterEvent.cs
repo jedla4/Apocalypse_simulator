@@ -24,6 +24,15 @@ namespace zombie_hra
             var aliveB = PartyB.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
             if (aliveA.Count == 0 || aliveB.Count == 0) return;
 
+            // Nájezdní oddíl nikdy nevyjednává o alianci -> rovnou útočí a pak se vrací domů
+            if (PartyA.Behavior is RaiderBehavior raiderA || PartyB.Behavior is RaiderBehavior raiderB)
+            {
+                ResolveCombat(engine, PartyA, PartyB);
+                if (PartyA.Behavior is RaiderBehavior rA) rA.RaidCompleted = true;
+                if (PartyB.Behavior is RaiderBehavior rB) rB.RaidCompleted = true;
+                return;
+            }
+
             var decision = await LlmService.DecideEncounterAsync(PartyA, PartyB);
 
             if (decision != null)

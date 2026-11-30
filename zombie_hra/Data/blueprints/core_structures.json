@@ -37,7 +37,7 @@
     "requiredWorkTicks": 15,
     "staffingRole": "Farmer", "maxWorkers": 2,
     "components": [
-      { "type": "Producer", "requiredRole": "Farmer", "intervalTicks": 3, "outputItemKey": "fresh_vegetables", "outputName": "Fresh Vegetables", "outputCategory": "Food", "outputCount": 1, "nutritionValue": 25, "maxStorageCap": 15 }
+      { "type": "Producer","expirationTicks": 25, "requiredRole": "Farmer", "intervalTicks": 3, "outputItemKey": "fresh_vegetables", "outputName": "Fresh Vegetables", "outputCategory": "Food", "outputCount": 1, "nutritionValue": 25, "maxStorageCap": 15 }
     ]
   },
   {

@@ -169,32 +169,35 @@ public static class LlmService
         return sb.Length > 0 ? $"INTERNAL RELATIONSHIPS:\n{sb}" : "INTERNAL RELATIONSHIPS: No strong recorded bonds yet.";
     }
 
-    private static async Task<T> SendLlmRequestAsync<T>(string systemPrompt, string userPrompt) where T : class
+    private static async Task<T?> SendLlmRequestAsync<T>(string systemPrompt, string userPrompt) where T : class
     {
+        if (string.IsNullOrWhiteSpace(SimulationConfig.LlmApiKey))
+        {
+            SimulationLog.Add("SYSTEM", "LLM přeskočeno: chybí API klíč (GEMINI_API_KEY).");
+            return null;
+        }
+
         foreach (var model in SimulationConfig.LlmModels)
         {
+            bool isGemma = model.StartsWith("gemma", StringComparison.OrdinalIgnoreCase);
+
+            object[] messages = isGemma
+                ? new object[] { new { role = "user", content = $"{systemPrompt}\n\n{userPrompt}" } }
+                : new object[] { new { role = "system", content = systemPrompt }, new { role = "user", content = userPrompt } };
+
             var requestBody = new
             {
                 model = model,
                 temperature = LlmPrompts.Temperature,
                 max_tokens = LlmPrompts.MaxTokens,
-                messages = new[]
-                {
-                new { role = "system", content = systemPrompt },
-                new { role = "user", content = userPrompt }
-            }
+                messages
             };
 
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(SimulationConfig.LlmPerAttemptTimeoutSeconds));
                 using var req = new HttpRequestMessage(HttpMethod.Post, SimulationConfig.LlmEndpointUrl);
-
-                if (!string.IsNullOrWhiteSpace(SimulationConfig.LlmApiKey))
-                {
-                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SimulationConfig.LlmApiKey);
-                }
-
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SimulationConfig.LlmApiKey);
                 req.Content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
 
                 using var res = await _http.SendAsync(req, cts.Token);
@@ -208,11 +211,17 @@ public static class LlmService
                 }
 
                 using var doc = JsonDocument.Parse(rawResponse);
-                string content = doc.RootElement
+                string? content = doc.RootElement
                     .GetProperty("choices")[0]
                     .GetProperty("message")
                     .GetProperty("content")
                     .GetString();
+
+                if (string.IsNullOrWhiteSpace(content) || !content.Contains('{'))
+                {
+                    SimulationLog.Add("SYSTEM", $"Model '{model}' vrátil prázdnou nebo nevalidní odpověď, zkouším další...");
+                    continue;
+                }
 
                 string cleanJson = ExtractJsonObject(content);
                 var parsed = JsonSerializer.Deserialize<T>(cleanJson, _jsonOpts);

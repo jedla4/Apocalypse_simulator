@@ -22,20 +22,22 @@ public class PowerGridComponent : BlueprintComponent
 {
     public int Produces { get; set; } = 0;
     public int Consumes { get; set; } = 0;
+    public string? FuelItemKey { get; set; } = null;   // např. "fuel" nebo "wood"
+    public int FuelIntervalTicks { get; set; } = 0;    // každých X tahů spálí 1 ks paliva
 }
-
 public class ProducerComponent : BlueprintComponent
 {
-    public string RequiredRole { get; set; } = "Farmer"; // "Farmer", "Crafter", "None"
+    public string RequiredRole { get; set; } = "Farmer";
     public int IntervalTicks { get; set; } = 3;
+    public Dictionary<string, int> InputMaterials { get; set; } = new(); // volitelné vstupní suroviny za 1 dávku
     public string OutputItemKey { get; set; } = "";
     public string OutputName { get; set; } = "";
-    public string OutputCategory { get; set; } = "Food"; // "Food", "Material", "Medical"
+    public string OutputCategory { get; set; } = "Food";
     public int OutputCount { get; set; } = 1;
     public int NutritionValue { get; set; } = 25;
+    public int ExpirationTicks { get; set; } = 9999;   // trvanlivost vyrobeného jídla
     public int MaxStorageCap { get; set; } = 15;
 }
-
 public class StationProviderComponent : BlueprintComponent
 {
     public List<string> Stations { get; set; } = new(); // např. "workshop", "forge", "medical_table"

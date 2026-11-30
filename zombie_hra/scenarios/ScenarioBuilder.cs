@@ -28,6 +28,9 @@ public static class ScenarioBuilder
             case "democratic_camp":
                 BuildDemocraticCamp(engine);
                 break;
+            case "faction_wars":
+                BuildFactionWars(engine);
+                break;
             default:
                 BuildDefaultSandbox(engine);
                 break;
@@ -368,5 +371,221 @@ public static class ScenarioBuilder
         party.UpdatePartyStructure();
         engine.Parties.Add(party);
         camp?.ReassignRoles(party, engine.Parties);
+    }
+
+    private static void BuildFactionWars(GameEngine engine)
+    {
+        // === 1. RIVERBEND SETTLEMENT [9, 7] (Demokracie, potřebuje sklo, má přebytek jídla a dřeva) ===
+        const int rbX = 9, rbY = 7;
+
+        var martin = CreateNpc("Martin", strength: 18, courage: 65, despair: 10);
+        martin.ChunkX = rbX; martin.ChunkY = rbY;
+        martin.Stats.Archetype = "Bývalý policista";
+        martin.Skills.Combat = 4; martin.Skills.Charisma = 3;
+        martin.Traits = new() { NpcTrait.Altruistic, NpcTrait.Forgiving };
+        martin.Inventory.Add(new WeaponItem("Hunting Knife", 45, 15, 40));
+        martin.Inventory.Add(new ArmorItem("Leather Jacket", 20, 5, 40));
+        martin.EvaluateAndEquipBestGear();
+
+        var petra = CreateNpc("Petra", strength: 17, courage: 60, despair: 10);
+        petra.ChunkX = rbX; petra.ChunkY = rbY;
+        petra.Stats.Archetype = "Sportovkyně";
+        petra.Skills.Combat = 4; petra.Skills.Medicine = 3;
+        petra.Traits = new() { NpcTrait.Trusting, NpcTrait.Generous };
+        petra.Inventory.Add(new WeaponItem("Hunting Knife", 45, 15, 40));
+        petra.EvaluateAndEquipBestGear();
+
+        var ondrej = CreateNpc("Ondřej", strength: 16, courage: 55, despair: 10);
+        ondrej.ChunkX = rbX; ondrej.ChunkY = rbY;
+        ondrej.Stats.Archetype = "Mechanik";
+        ondrej.Skills.Crafting = 5; ondrej.Skills.Scavenging = 2;
+        ondrej.Traits = new() { NpcTrait.Altruistic, NpcTrait.Trusting };
+        ondrej.Inventory.Add(new WeaponItem("Baseball Bat", 25, 10, 30));
+        ondrej.EvaluateAndEquipBestGear();
+
+        var filip = CreateNpc("Filip", strength: 15, courage: 65, despair: 5);
+        filip.ChunkX = rbX; filip.ChunkY = rbY;
+        filip.Stats.Archetype = "Obchodník";
+        filip.Skills.Charisma = 5; filip.Skills.Scavenging = 4; filip.Skills.Combat = 2;
+        filip.Traits = new() { NpcTrait.Trusting, NpcTrait.Generous };
+        filip.Inventory.Add(new WeaponItem("Crowbar", 20, 12, 40));
+        filip.EvaluateAndEquipBestGear();
+
+        var tereza = CreateNpc("Tereza", strength: 13, courage: 50, despair: 10);
+        tereza.ChunkX = rbX; tereza.ChunkY = rbY;
+        tereza.Stats.Archetype = "Zdravotní sestra";
+        tereza.Skills.Medicine = 5; tereza.Skills.Crafting = 3;
+        tereza.Traits = new() { NpcTrait.Altruistic, NpcTrait.Forgiving };
+        tereza.Inventory.Add(new MedicalItem("First Aid Kit", 40, 50));
+        tereza.EvaluateAndEquipBestGear();
+
+        var riverbendParty = new Party(martin) { CurrentChunkX = rbX, CurrentChunkY = rbY };
+        riverbendParty.AddMember(petra);
+        riverbendParty.AddMember(ondrej);
+        riverbendParty.AddMember(filip);
+        riverbendParty.AddMember(tereza);
+
+        var rbCamp = riverbendParty.SettleHere(engine.Map, 0);
+        if (rbCamp != null)
+        {
+            rbCamp.Name = "Riverbend Settlement";
+            rbCamp.AddStructure("rain_collector");
+            rbCamp.AddStructure("palisade");
+
+            for (int i = 0; i < 14; i++) rbCamp.Storage.Add(new FoodItem("Can of Beans", 15, 30, 9999));
+            for (int i = 0; i < 8; i++) rbCamp.Storage.Add(MaterialDatabase.CreateItem("wood"));
+            for (int i = 0; i < 4; i++) rbCamp.Storage.Add(MaterialDatabase.CreateItem("scrap_metal"));
+            for (int i = 0; i < 3; i++) rbCamp.Storage.Add(MaterialDatabase.CreateItem("seeds"));
+        }
+
+        riverbendParty.KnownBlueprints.UnionWith(new[] { "rain_collector", "palisade", "greenhouse", "workshop", "root_cellar" });
+        riverbendParty.LongTermGoal = new LongTermGoal
+        {
+            Type = LongTermGoalType.BuildProject,
+            TargetBlueprintId = "greenhouse",
+            Reason = "We need glass to finish our greenhouse.",
+            StartedAtTick = 0,
+            ExpiresAtTick = 120
+        };
+        riverbendParty.CurrentProject = new ActiveProject("greenhouse", rbX, rbY);
+        riverbendParty.UpdatePartyStructure();
+        engine.Parties.Add(riverbendParty);
+
+        // === 2. PINEWOOD TRADING POST [12, 5] (Demokracie, má sklo a palivo, potřebuje dřevo) ===
+        const int pwX = 12, pwY = 5;
+
+        var klara = CreateNpc("Klára", strength: 16, courage: 65, despair: 10);
+        klara.ChunkX = pwX; klara.ChunkY = pwY;
+        klara.Stats.Archetype = "Kurýrka";
+        klara.Skills.Charisma = 5; klara.Skills.Scavenging = 4; klara.Skills.Combat = 3;
+        klara.Traits = new() { NpcTrait.Generous, NpcTrait.Trusting };
+        klara.Inventory.Add(new WeaponItem("Hunting Knife", 45, 15, 40));
+        klara.EvaluateAndEquipBestGear();
+
+        var jakub = CreateNpc("Jakub", strength: 17, courage: 60, despair: 10);
+        jakub.ChunkX = pwX; jakub.ChunkY = pwY;
+        jakub.Stats.Archetype = "Bývalý voják";
+        jakub.Skills.Combat = 4; jakub.Skills.Crafting = 3;
+        jakub.Traits = new() { NpcTrait.Trusting, NpcTrait.Forgiving };
+        jakub.Inventory.Add(new WeaponItem("Hunting Knife", 45, 15, 40));
+        jakub.EvaluateAndEquipBestGear();
+
+        var lucie = CreateNpc("Lucie", strength: 14, courage: 55, despair: 10);
+        lucie.ChunkX = pwX; lucie.ChunkY = pwY;
+        lucie.Stats.Archetype = "Zdravotník";
+        lucie.Skills.Medicine = 4; lucie.Skills.Crafting = 4;
+        lucie.Traits = new() { NpcTrait.Altruistic, NpcTrait.Generous };
+        lucie.Inventory.Add(new WeaponItem("Baseball Bat", 25, 10, 30));
+        lucie.EvaluateAndEquipBestGear();
+
+        var david = CreateNpc("David", strength: 15, courage: 55, despair: 10);
+        david.ChunkX = pwX; david.ChunkY = pwY;
+        david.Stats.Archetype = "Dělník";
+        david.Skills.Crafting = 4; david.Skills.Scavenging = 3;
+        david.Traits = new() { NpcTrait.Trusting, NpcTrait.Altruistic };
+        david.Inventory.Add(new WeaponItem("Crowbar", 20, 12, 40));
+        david.EvaluateAndEquipBestGear();
+
+        var pinewoodParty = new Party(klara) { CurrentChunkX = pwX, CurrentChunkY = pwY };
+        pinewoodParty.AddMember(jakub);
+        pinewoodParty.AddMember(lucie);
+        pinewoodParty.AddMember(david);
+
+        var pwCamp = pinewoodParty.SettleHere(engine.Map, 0);
+        if (pwCamp != null)
+        {
+            pwCamp.Name = "Pinewood Trading Post";
+            pwCamp.AddStructure("workshop");
+
+            for (int i = 0; i < 12; i++) pwCamp.Storage.Add(new FoodItem("Can of Beans", 15, 30, 9999));
+            for (int i = 0; i < 8; i++) pwCamp.Storage.Add(MaterialDatabase.CreateItem("glass"));
+            for (int i = 0; i < 4; i++) pwCamp.Storage.Add(MaterialDatabase.CreateItem("fuel"));
+            for (int i = 0; i < 4; i++) pwCamp.Storage.Add(MaterialDatabase.CreateItem("scrap_metal"));
+        }
+
+        pinewoodParty.KnownBlueprints.UnionWith(new[] { "palisade", "workshop", "rain_collector", "root_cellar" });
+        pinewoodParty.LongTermGoal = new LongTermGoal
+        {
+            Type = LongTermGoalType.BuildProject,
+            TargetBlueprintId = "palisade",
+            Reason = "We need wooden planks to fortify our trading post.",
+            StartedAtTick = 0,
+            ExpiresAtTick = 120
+        };
+        pinewoodParty.CurrentProject = new ActiveProject("palisade", pwX, pwY);
+        pinewoodParty.UpdatePartyStructure();
+        engine.Parties.Add(pinewoodParty);
+
+        // === 3. IRON FIST CITADEL [5, 6] (Autokracie, agresivní nájezdníci) ===
+        const int ifX = 5, ifY = 6;
+
+        var viktor = CreateNpc("Viktor", strength: 28, courage: 95, despair: 5);
+        viktor.ChunkX = ifX; viktor.ChunkY = ifY;
+        viktor.Stats.Archetype = "Bývalý voják";
+        viktor.Skills.Combat = 5; viktor.Skills.Charisma = 3;
+        viktor.Traits = new() { NpcTrait.Ruthless, NpcTrait.Aggressive };
+        viktor.Inventory.Add(new WeaponItem("Loaded Shotgun", 150, 40, 25));
+        viktor.Inventory.Add(new ArmorItem("Kevlar Vest", 100, 25, 50));
+        viktor.EvaluateAndEquipBestGear();
+
+        var borek = CreateNpc("Bořek", strength: 16, courage: 80, despair: 15);
+        borek.ChunkX = ifX; borek.ChunkY = ifY;
+        borek.Stats.Archetype = "Otrlý samotář";
+        borek.Skills.Combat = 4; borek.Skills.Scavenging = 3;
+        borek.Traits = new() { NpcTrait.Aggressive, NpcTrait.Greedy };
+        borek.Inventory.Add(new WeaponItem("Baseball Bat", 25, 10, 30));
+        borek.Inventory.Add(new ArmorItem("Leather Jacket", 20, 5, 40));
+        borek.EvaluateAndEquipBestGear();
+
+        var radek = CreateNpc("Radek", strength: 16, courage: 75, despair: 15);
+        radek.ChunkX = ifX; radek.ChunkY = ifY;
+        radek.Stats.Archetype = "Otrlý samotář";
+        radek.Skills.Combat = 4; radek.Skills.Crafting = 2;
+        radek.Traits = new() { NpcTrait.Ruthless, NpcTrait.Vengeful };
+        radek.Inventory.Add(new WeaponItem("Baseball Bat", 25, 10, 30));
+        radek.EvaluateAndEquipBestGear();
+
+        var hana = CreateNpc("Hana", strength: 14, courage: 60, despair: 20);
+        hana.ChunkX = ifX; hana.ChunkY = ifY;
+        hana.Stats.Archetype = "Zdravotník";
+        hana.Skills.Medicine = 4; hana.Skills.Crafting = 3;
+        hana.Traits = new() { NpcTrait.Submissive, NpcTrait.Paranoid };
+        hana.Inventory.Add(new WeaponItem("Rusty Pipe", 10, 5, 20));
+        hana.EvaluateAndEquipBestGear();
+
+        var marek = CreateNpc("Marek", strength: 12, courage: 20, despair: 40);
+        marek.ChunkX = ifX; marek.ChunkY = ifY;
+        marek.Role = PartyRole.Slave;
+        marek.Traits = new() { NpcTrait.Submissive, NpcTrait.Cowardly };
+
+        var ironFistParty = new Party(viktor) { CurrentChunkX = ifX, CurrentChunkY = ifY };
+        ironFistParty.AddMember(borek);
+        ironFistParty.AddMember(radek);
+        ironFistParty.AddMember(hana);
+        ironFistParty.AddMember(marek);
+
+        var ifCamp = ironFistParty.SettleHere(engine.Map, 0);
+        if (ifCamp != null)
+        {
+            ifCamp.Name = "Iron Fist Citadel";
+            ifCamp.AddStructure("spike_barricade");
+
+            for (int i = 0; i < 10; i++) ifCamp.Storage.Add(new FoodItem("Can of Beans", 15, 30, 9999));
+            for (int i = 0; i < 4; i++) ifCamp.Storage.Add(MaterialDatabase.CreateItem("scrap_metal"));
+        }
+
+        ironFistParty.LongTermGoal = new LongTermGoal
+        {
+            Type = LongTermGoalType.RaidAndDominate,
+            Reason = "Take supplies from weaker settlements by force.",
+            StartedAtTick = 0,
+            ExpiresAtTick = 120
+        };
+        ironFistParty.UpdatePartyStructure();
+        engine.Parties.Add(ironFistParty);
+
+        rbCamp?.ReassignRoles(riverbendParty, engine.Parties);
+        pwCamp?.ReassignRoles(pinewoodParty, engine.Parties);
+        ifCamp?.ReassignRoles(ironFistParty, engine.Parties);
     }
 }

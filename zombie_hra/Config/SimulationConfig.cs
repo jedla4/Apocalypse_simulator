@@ -8,7 +8,7 @@
         public static int VisitedChunksMemoryLimit { get; set; } = 10;
 
         // --- METABOLISMUS A LÉČENÍ (NpcEntity.cs) ---
-        public static int SatietyDecayPerTick { get; set; } = 3;
+        public static int SatietyDecayPerTick { get; set; } = 2;
         public static int StarvationHealthDamage { get; set; } = 2;
         public static int AutoEatSatietyThreshold { get; set; } = 75;
         public static int CriticalHungerThreshold { get; set; } = 40;

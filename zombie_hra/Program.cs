@@ -10,6 +10,7 @@ using zombie_hra.map;
 
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
+
 SimulationConfig.LlmApiKey = builder.Configuration["GEMINI_API_KEY"] ?? SimulationConfig.LlmApiKey;
 
 // Statické soubory z wwwroot (index.html, style.css, app.js)
@@ -81,6 +82,7 @@ app.MapGet("/api/state", () =>
                         isPowered = s.IsPowered,
                         isStaffed = s.IsStaffed,
                         isFunctional = s.IsFunctional,
+                        hasFuel = s.HasFuel,
                         requiresStaffing = bp?.RequiresStaffing ?? false,
                         staffingRole = bp?.StaffingRole,
                         workers = s.AssignedWorkersCount,
@@ -105,6 +107,7 @@ app.MapGet("/api/state", () =>
                     hordeReduction = camp.Metrics.HordeReduction,
                     powerProduced = camp.Metrics.PowerProduced,
                     powerConsumed = camp.Metrics.PowerConsumed,
+                    coldStorage = camp.Metrics.ColdStorageLevel,
                     medicalLevel = camp.Metrics.MedicalLevel,
                     hygieneLevel = camp.Metrics.HygieneLevel,
                     bedCapacity = camp.Metrics.BedCapacity,
@@ -150,6 +153,7 @@ app.MapGet("/api/state", () =>
             maxCarryWeight = Math.Round(p.TotalMaxCarryWeight, 1),
             isOverloaded = p.IsNearlyOverloaded,
             isExpedition = p.IsExpedition,
+            detachmentType = p.DetachmentType,
 
             shortTermGoal = new
             {
@@ -188,7 +192,9 @@ app.MapGet("/api/state", () =>
                 despair = m.Stats.Despair,
                 carryWeight = Math.Round(m.CurrentCarryWeight, 1),
                 maxCarryWeight = Math.Round(m.MaxCarryWeight, 1),
-                state = m.CurrentState.ToString(),
+                state = (p.IsAtHome && m.CurrentState == EntityState.Exploring)
+                    ? "AtCamp"
+                    : m.CurrentState.ToString(),
                 weapon = m.EquippedWeapon != null ? $"{m.EquippedWeapon.Name} (+{m.EquippedWeapon.DamageBonus})" : "Unarmed",
                 armor = m.EquippedArmor != null ? $"{m.EquippedArmor.Name} (+{m.EquippedArmor.DefenseBonus})" : "None",
                 memory = m.MemoryLog.Select(mem => new { tick = mem.Tick, type = mem.EventType, desc = mem.Description }),

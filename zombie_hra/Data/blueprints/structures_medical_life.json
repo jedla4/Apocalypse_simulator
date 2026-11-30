@@ -6,12 +6,27 @@
     "icon": "🛏️",
     "effectSummary": "+6 beds, +4 comfort, relieves despair at camp",
     "minCraftingSkill": 1,
-    "requiredMaterials": { "wood": 8, "cloth": 6, "plastic": 2 },
+    "requiredMaterials": {
+      "wood": 8,
+      "cloth": 6,
+      "plastic": 2
+    },
     "requiredWorkTicks": 10,
     "components": [
-      { "type": "StatModifier", "stat": "BedCapacity", "value": 6 },
-      { "type": "StatModifier", "stat": "Comfort", "value": 4 },
-      { "type": "HealthAura", "despairRelief": 2 }
+      {
+        "type": "StatModifier",
+        "stat": "BedCapacity",
+        "value": 6
+      },
+      {
+        "type": "StatModifier",
+        "stat": "Comfort",
+        "value": 4
+      },
+      {
+        "type": "HealthAura",
+        "despairRelief": 2
+      }
     ]
   },
   {
@@ -21,11 +36,22 @@
     "icon": "🧼",
     "effectSummary": "+3 Hygiene, cuts camp disease spread by 30%",
     "minCraftingSkill": 1,
-    "requiredMaterials": { "wood": 4, "stone": 4, "chemicals": 1 },
+    "requiredMaterials": {
+      "wood": 4,
+      "stone": 4,
+      "chemicals": 1
+    },
     "requiredWorkTicks": 7,
     "components": [
-      { "type": "StatModifier", "stat": "Hygiene", "value": 3 },
-      { "type": "HealthAura", "contagionReductionPercent": 30 }
+      {
+        "type": "StatModifier",
+        "stat": "Hygiene",
+        "value": 3
+      },
+      {
+        "type": "HealthAura",
+        "contagionReductionPercent": 30
+      }
     ]
   },
   {
@@ -35,14 +61,35 @@
     "icon": "🏥",
     "effectSummary": "+2 Medical level, +3 beds, faster wound healing & -35% contagion",
     "minCraftingSkill": 3,
-    "requiredMaterials": { "wood": 6, "cloth": 6, "alcohol": 3, "medical_compound": 1 },
+    "requiredMaterials": {
+      "wood": 6,
+      "cloth": 6,
+      "alcohol": 3,
+      "medical_compound": 1
+    },
     "requiredWorkTicks": 16,
-    "staffingRole": "Medic", "maxWorkers": 2,
+    "staffingRole": "Medic",
+    "maxWorkers": 2,
     "components": [
-      { "type": "StatModifier", "stat": "MedicalLevel", "value": 2 },
-      { "type": "StatModifier", "stat": "BedCapacity", "value": 3 },
-      { "type": "StationProvider", "stations": ["medical_table"] },
-      { "type": "HealthAura", "healBonus": 3, "contagionReductionPercent": 35 }
+      {
+        "type": "StatModifier",
+        "stat": "MedicalLevel",
+        "value": 2
+      },
+      {
+        "type": "StatModifier",
+        "stat": "BedCapacity",
+        "value": 3
+      },
+      {
+        "type": "StationProvider",
+        "stations": [ "medical_table" ]
+      },
+      {
+        "type": "HealthAura",
+        "healBonus": 3,
+        "contagionReductionPercent": 35
+      }
     ]
   },
   {
@@ -52,11 +99,25 @@
     "icon": "🌿",
     "effectSummary": "Farmers harvest medicinal herbs every 4 ticks",
     "minCraftingSkill": 2,
-    "requiredMaterials": { "wood": 4, "herbs": 4, "seeds": 2 },
+    "requiredMaterials": {
+      "wood": 4,
+      "herbs": 4,
+      "seeds": 2
+    },
     "requiredWorkTicks": 9,
-    "staffingRole": "Farmer", "maxWorkers": 2,
+    "staffingRole": "Farmer",
+    "maxWorkers": 2,
     "components": [
-      { "type": "Producer", "requiredRole": "Farmer", "intervalTicks": 4, "outputItemKey": "herbs", "outputName": "Medicinal Herbs", "outputCategory": "Material", "outputCount": 2, "maxStorageCap": 16 }
+      {
+        "type": "Producer",
+        "requiredRole": "Farmer",
+        "intervalTicks": 4,
+        "outputItemKey": "herbs",
+        "outputName": "Medicinal Herbs",
+        "outputCategory": "Material",
+        "outputCount": 2,
+        "maxStorageCap": 16
+      }
     ]
   },
   {
@@ -66,12 +127,33 @@
     "icon": "🍖",
     "effectSummary": "Farmers produce high-nutrition Smoked Rations every 4 ticks",
     "minCraftingSkill": 2,
-    "requiredMaterials": { "stone": 6, "wood": 5, "scrap_metal": 2 },
+    "requiredMaterials": {
+      "stone": 6,
+      "wood": 5,
+      "scrap_metal": 2
+    },
     "requiredWorkTicks": 11,
-    "staffingRole": "Farmer", "maxWorkers": 2,
+    "staffingRole": "Farmer",
+    "maxWorkers": 2,
     "components": [
-      { "type": "Producer", "requiredRole": "Farmer", "intervalTicks": 4, "outputItemKey": "smoked_rations", "outputName": "Smoked Rations", "outputCategory": "Food", "outputCount": 1, "nutritionValue": 40, "maxStorageCap": 20 },
-      { "type": "StatModifier", "stat": "Comfort", "value": 2 }
+      {
+        "type": "Producer",
+        "requiredRole": "Farmer",
+        "intervalTicks": 4,
+        "inputMaterials": { "wood": 1 },
+        "expirationTicks": 120,
+        "outputItemKey": "smoked_rations",
+        "outputName": "Smoked Rations",
+        "outputCategory": "Food",
+        "outputCount": 1,
+        "nutritionValue": 40,
+        "maxStorageCap": 20
+      },
+      {
+        "type": "StatModifier",
+        "stat": "Comfort",
+        "value": 2
+      }
     ]
   },
   {
@@ -81,11 +163,95 @@
     "icon": "🔥",
     "effectSummary": "Boosts morale (+8 Comfort, -4 despair per tick at base)",
     "minCraftingSkill": 2,
-    "requiredMaterials": { "wood": 10, "cloth": 4, "glass": 4 },
+    "requiredMaterials": {
+      "wood": 10,
+      "cloth": 4,
+      "glass": 4
+    },
     "requiredWorkTicks": 14,
     "components": [
-      { "type": "StatModifier", "stat": "Comfort", "value": 8 },
-      { "type": "HealthAura", "despairRelief": 4 }
+      {
+        "type": "StatModifier",
+        "stat": "Comfort",
+        "value": 8
+      },
+      {
+        "type": "HealthAura",
+        "despairRelief": 4
+      }
+    ]
+  },
+  {
+    "id": "root_cellar",
+    "name": "Root Cellar",
+    "category": "Structure",
+    "icon": "🕳️",
+    "effectSummary": "Passive cold storage (Level 1): food lasts 2x longer without power",
+    "minCraftingSkill": 2,
+    "requiredMaterials": {
+      "wood": 6,
+      "stone": 6
+    },
+    "requiredWorkTicks": 10,
+    "components": [
+      {
+        "type": "StatModifier",
+        "stat": "ColdStorage",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "powered_fridge",
+    "name": "Electric Refrigerator",
+    "category": "Structure",
+    "icon": "❄️",
+    "effectSummary": "Powered cooling (Level 2): food lasts 5x longer (uses 10 power)",
+    "minCraftingSkill": 3,
+    "requiredStations": [ "workshop" ],
+    "requiredMaterials": {
+      "scrap_metal": 6,
+      "electric_scrap": 4,
+      "advanced_electric_kit": 1
+    },
+    "requiredWorkTicks": 14,
+    "components": [
+      {
+        "type": "PowerGrid",
+        "consumes": 10
+      },
+      {
+        "type": "StatModifier",
+        "stat": "ColdStorage",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "walk_in_freezer",
+    "name": "Walk-in Freezer",
+    "category": "Structure",
+    "icon": "🧊",
+    "effectSummary": "Deep freeze (Level 3): stops food spoilage completely (uses 20 power)",
+    "minCraftingSkill": 4,
+    "requiredStations": [ "workshop" ],
+    "requiredMaterials": {
+      "steel_plate": 2,
+      "electric_scrap": 6,
+      "advanced_electric_kit": 1,
+      "battery_pack": 1
+    },
+    "requiredWorkTicks": 20,
+    "components": [
+      {
+        "type": "PowerGrid",
+        "consumes": 20
+      },
+      {
+        "type": "StatModifier",
+        "stat": "ColdStorage",
+        "value": 3
+      }
     ]
   }
 ]

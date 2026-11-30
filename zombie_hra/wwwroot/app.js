@@ -107,7 +107,10 @@ function drawParties(parties) {
         const py = (p.chunkY * chunkSize) + (chunkSize / 2);
 
 
-        ctx.fillStyle = p.isExpedition ? '#f59e0b' : (isGroup ? '#007acc' : 'red');
+        ctx.fillStyle = p.detachmentType === 'Caravan' ? '#10b981'
+            : p.detachmentType === 'Raider' ? '#dc2626'
+                : p.isExpedition ? '#f59e0b'
+                    : (isGroup ? '#007acc' : 'red');
         ctx.beginPath();
         ctx.arc(px, py, isGroup ? 10 : 8, 0, Math.PI * 2);
         ctx.fill();
@@ -261,6 +264,9 @@ function updateUI(parties, camps) {
                         if (!s.isPowered && s.isStaffed && s.integrity > 0) {
                             statusParts.push(`<span class="power-missing" title="Nedostatek elektřiny">🔌 bez proudu</span>`);
                         }
+                        if (s.hasFuel === false && s.integrity > 0) {
+                            statusParts.push(`<span class="power-missing" title="Došlo palivo">⛽ bez paliva</span>`);
+                        }
 
                         return `
                             <div class="structure-item ${inactiveClass}">
@@ -289,6 +295,7 @@ function updateUI(parties, camps) {
                             <span title="Hygiena">🧼 ${camp.hygieneLevel}</span>
                             <span title="Kapacita lůžek">🛏️ ${camp.bedCapacity}</span>
                             <span title="Předměty ve skladu (z toho jídlo)">📦 ${camp.storageCount} (🥫${camp.foodCount})</span>
+                            <span title="Chlazení potravin (0=žádné, 1=2x, 2=5x, 3+=mrazák)">❄️ ${camp.coldStorage || 0}</span>
                         </div>
                         ${structuresHtml}
                     </div>
@@ -296,9 +303,10 @@ function updateUI(parties, camps) {
             }
         }
 
-        const partyTitle = p.isExpedition
-            ? `🧭 Výprava (${aliveCount})`
-            : (aliveCount > 1 ? `Skupina (${aliveCount} členů)` : 'Samotář');
+        const partyTitle = p.detachmentType === 'Caravan' ? `🐫 Obchodní karavana (${aliveCount})`
+            : p.detachmentType === 'Raider' ? `⚔️ Nájezdní oddíl (${aliveCount})`
+                : p.isExpedition ? `🧭 Výprava (${aliveCount})`
+                    : (aliveCount > 1 ? `Skupina (${aliveCount} členů)` : 'Samotář');
 
         let html = `<div class="party-card">`;
         html += `<div class="party-header">

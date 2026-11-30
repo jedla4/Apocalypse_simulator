@@ -17,4 +17,5 @@
     public int DespairRelief { get; set; }
 
     public HashSet<string> Stations { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public int ColdStorageLevel { get; set; } // 0 = bez chlazení, 1 = sklep (2x), 2 = lednice (5x), 3+ = mrazák (nezkazí se)
 }

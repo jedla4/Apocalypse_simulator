@@ -32,23 +32,43 @@ public class ExpeditionBehavior : IPartyBehavior
         bool goalSatisfied = false;
 
         if (party.ShortTermGoal.Type == ShortTermGoalType.GatherMaterial &&
-            !string.IsNullOrEmpty(party.ShortTermGoal.TargetItemKey))
+    !string.IsNullOrEmpty(party.ShortTermGoal.TargetItemKey))
         {
+            string wantedKey = party.ShortTermGoal.TargetItemKey;
+            int carried = alive.Sum(m => m.Inventory.Count(i =>
+                string.Equals(i.ItemKey, wantedKey, StringComparison.OrdinalIgnoreCase)));
+
             var parent = allParties?.FirstOrDefault(p => p.Id == party.ParentPartyId);
+            int stillNeeded = 0;
+
+            // 1. Potřebuje surovinu aktivní projekt?
             if (parent?.CurrentProject != null)
             {
                 var bp = BlueprintDatabase.Get(parent.CurrentProject.BlueprintId);
                 if (bp != null)
                 {
                     var missing = parent.CurrentProject.GetMissingMaterials(bp);
-                    int stillNeeded = missing.GetValueOrDefault(party.ShortTermGoal.TargetItemKey, 0);
-                    int carried = alive.Sum(m => m.Inventory.Count(i => i.ItemKey == party.ShortTermGoal.TargetItemKey));
-
-                    if (stillNeeded == 0 || carried >= stillNeeded)
-                        goalSatisfied = true;
+                    stillNeeded = missing.GetValueOrDefault(wantedKey, 0);
                 }
             }
-            else
+
+            // 2. Pokud ne, potřebuje ji jako palivo některá budova v táboře? (nasbíráme rovnou 3 ks do zásoby)
+            if (stillNeeded == 0)
+            {
+                var homeCamp = map?.GetChunk(party.HomeChunkX.Value, party.HomeChunkY.Value)?.Camp;
+                bool neededAsFuel = homeCamp != null && homeCamp.Structures.Any(s =>
+                    s.Integrity > 0 &&
+                    (BlueprintDatabase.Get(s.BlueprintId)?.Components
+                        .OfType<PowerGridComponent>()
+                        .Any(p => string.Equals(p.FuelItemKey, wantedKey, StringComparison.OrdinalIgnoreCase)) ?? false));
+
+                if (neededAsFuel)
+                {
+                    stillNeeded = 3;
+                }
+            }
+
+            if (stillNeeded == 0 || carried >= stillNeeded)
             {
                 goalSatisfied = true;
             }
@@ -351,5 +371,125 @@ public class NomadBehavior : IPartyBehavior
             usableCount += System.Math.Min(kv.Value, carriedByKey.GetValueOrDefault(kv.Key, 0));
         }
         return usableCount;
+    }
+}
+
+public class TradeCaravanBehavior : IPartyBehavior
+{
+    public int TargetCampX { get; }
+    public int TargetCampY { get; }
+    public string? WantedItemKey { get; }
+    public bool TradeCompleted { get; set; } = false;
+
+    public bool CanUseHomeStorage => false;
+
+    public TradeCaravanBehavior(int targetCampX, int targetCampY, string? wantedItemKey)
+    {
+        TargetCampX = targetCampX;
+        TargetCampY = targetCampY;
+        WantedItemKey = wantedItemKey;
+    }
+
+    public void UpdateShortTermGoal(Party party, int currentTick, List<Party>? allParties, WorldMap? map)
+    {
+        if (!party.HomeChunkX.HasValue || !party.HomeChunkY.HasValue) return;
+
+        var alive = party.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
+        if (alive.Count == 0) return;
+
+        var targetCamp = map?.GetChunk(TargetCampX, TargetCampY)?.Camp;
+        double avgSatiety = alive.Average(m => m.Stats.Satiety);
+
+        bool mustReturn = TradeCompleted
+            || targetCamp == null
+            || avgSatiety < 40
+            || alive.Any(m => !m.CanGoOnExpedition);
+
+        if (mustReturn)
+        {
+            party.SetDestination(party.HomeChunkX.Value, party.HomeChunkY.Value);
+            party.ShortTermGoal = new ShortTermGoal
+            {
+                Type = ShortTermGoalType.ReturnToCamp,
+                TargetChunkX = party.HomeChunkX.Value,
+                TargetChunkY = party.HomeChunkY.Value,
+                DisplayText = $"Caravan returning to camp [{party.HomeChunkX}, {party.HomeChunkY}]"
+            };
+            return;
+        }
+
+        party.SetDestination(TargetCampX, TargetCampY);
+        party.ShortTermGoal = new ShortTermGoal
+        {
+            Type = ShortTermGoalType.TradeAtCamp,
+            TargetChunkX = TargetCampX,
+            TargetChunkY = TargetCampY,
+            TargetItemKey = WantedItemKey,
+            DisplayText = $"Caravan heading to {targetCamp.Name} [{TargetCampX}, {TargetCampY}]"
+        };
+    }
+
+    public void DecideDestination(Party party, WorldMap map)
+    {
+        // Cíl řídí UpdateShortTermGoal
+    }
+}
+
+public class RaiderBehavior : IPartyBehavior
+{
+    public int TargetCampX { get; }
+    public int TargetCampY { get; }
+    public bool RaidCompleted { get; set; } = false;
+
+    public bool CanUseHomeStorage => false;
+
+    public RaiderBehavior(int targetCampX, int targetCampY)
+    {
+        TargetCampX = targetCampX;
+        TargetCampY = targetCampY;
+    }
+
+    public void UpdateShortTermGoal(Party party, int currentTick, List<Party>? allParties, WorldMap? map)
+    {
+        if (!party.HomeChunkX.HasValue || !party.HomeChunkY.HasValue) return;
+
+        var alive = party.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
+        if (alive.Count == 0) return;
+
+        var targetCamp = map?.GetChunk(TargetCampX, TargetCampY)?.Camp;
+        double avgSatiety = alive.Average(m => m.Stats.Satiety);
+
+        bool mustReturn = RaidCompleted
+            || targetCamp == null
+            || party.IsNearlyOverloaded
+            || avgSatiety < 40
+            || alive.All(m => !m.CanGoOnExpedition);
+
+        if (mustReturn)
+        {
+            party.SetDestination(party.HomeChunkX.Value, party.HomeChunkY.Value);
+            party.ShortTermGoal = new ShortTermGoal
+            {
+                Type = ShortTermGoalType.ReturnToCamp,
+                TargetChunkX = party.HomeChunkX.Value,
+                TargetChunkY = party.HomeChunkY.Value,
+                DisplayText = $"Raiders returning with loot to [{party.HomeChunkX}, {party.HomeChunkY}]"
+            };
+            return;
+        }
+
+        party.SetDestination(TargetCampX, TargetCampY);
+        party.ShortTermGoal = new ShortTermGoal
+        {
+            Type = ShortTermGoalType.RaidCamp,
+            TargetChunkX = TargetCampX,
+            TargetChunkY = TargetCampY,
+            DisplayText = $"Raiding {targetCamp.Name} [{TargetCampX}, {TargetCampY}]"
+        };
+    }
+
+    public void DecideDestination(Party party, WorldMap map)
+    {
+        // Cíl řídí UpdateShortTermGoal
     }
 }

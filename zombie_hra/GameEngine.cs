@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using zombie_hra.Config;
 using zombie_hra.Entity;
+using zombie_hra.items;
 using zombie_hra.map;
 
 namespace zombie_hra
@@ -76,6 +77,8 @@ namespace zombie_hra
             // 2. Detekce vzpour v autokraciích
             DetectMutinies();
 
+            ProcessSpecialDetachmentArrivals();
+
             // 3. Detekce setkání dvou skupin na stejném chunku
             DetectEncounters();
 
@@ -108,6 +111,8 @@ namespace zombie_hra
                         }
 
                         chunk.Camp.AssignWorkersToStructures(owner);
+                        chunk.Camp.ProcessPowerUpkeep(GlobalTick);
+                        chunk.Camp.ProcessFoodSpoilage(GlobalTick);
                         chunk.Camp.ProcessMaintenance(GlobalTick, owner);
                         chunk.Camp.ProcessFarmerProduction(GlobalTick, owner);
                         chunk.Camp.ProcessContagion(GlobalTick, owner);
@@ -116,6 +121,7 @@ namespace zombie_hra
                     {
                         // Pokud je posádka pryč, obsluhované budovy nefungují
                         chunk.Camp.AssignWorkersToStructures(null);
+                        chunk.Camp.ProcessFoodSpoilage(GlobalTick);
                     }
 
                     if (chunk.Camp.Structures.Count > 0)
@@ -212,9 +218,10 @@ namespace zombie_hra
                 }
                 else
                 {
-                    // Mateřská skupina může vyslat novou výpravu
-                    var exp = party.TrySpawnExpedition(Map, Parties, GlobalTick);
-                    if (exp != null) newExpeditions.Add(exp);
+                    var detachment = party.TrySpawnRaiders(Map, Parties, GlobalTick)
+                                  ?? party.TrySpawnCaravan(Map, Parties, GlobalTick)
+                                  ?? party.TrySpawnExpedition(Map, Parties, GlobalTick);
+                    if (detachment != null) newExpeditions.Add(detachment);
                 }
             }
 
@@ -278,6 +285,11 @@ namespace zombie_hra
                     if (partyA.CurrentChunkX == partyB.CurrentChunkX && partyA.CurrentChunkY == partyB.CurrentChunkY)
                     {
                         if (partyA.IsSameFactionAs(partyB)) continue;
+
+                        if ((partyA.Behavior is TradeCaravanBehavior cA && cA.TradeCompleted && partyB.HomeCampId == Map.GetChunk(cA.TargetCampX, cA.TargetCampY)?.Camp?.Id) ||
+                            (partyB.Behavior is TradeCaravanBehavior cB && cB.TradeCompleted && partyA.HomeCampId == Map.GetChunk(cB.TargetCampX, cB.TargetCampY)?.Camp?.Id))
+                            continue;
+
                         partyA.CancelDestination();
                         partyB.CancelDestination();
 
@@ -327,6 +339,137 @@ namespace zombie_hra
                         camp.LastHordeTick = GlobalTick;
                         EventQueue.Enqueue(new ZombieHordeEvent(GlobalTick, camp, chunk.Type));
                     }
+                }
+            }
+        }
+        private void ProcessSpecialDetachmentArrivals()
+        {
+            foreach (var party in Parties.ToList())
+            {
+                var alive = party.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
+                if (alive.Count == 0) continue;
+
+                // 1. PŘÍJEZD OBCHODNÍ KARAVANY DO CÍLOVÉHO TÁBORA
+                if (party.Behavior is TradeCaravanBehavior caravan && !caravan.TradeCompleted &&
+                    party.CurrentChunkX == caravan.TargetCampX && party.CurrentChunkY == caravan.TargetCampY)
+                {
+                    var targetCamp = Map.GetChunk(caravan.TargetCampX, caravan.TargetCampY)?.Camp;
+                    if (targetCamp == null)
+                    {
+                        caravan.TradeCompleted = true;
+                        continue;
+                    }
+
+                    var targetOwner = Parties.FirstOrDefault(p => p.Id == targetCamp.OwnerPartyId);
+                    bool hasLivingHosts = targetOwner != null
+                        && targetOwner.IsAtHome
+                        && targetOwner.Members.Any(m => m.CurrentState != EntityState.Dead);
+
+                    if (!hasLivingHosts)
+                    {
+                        caravan.TradeCompleted = true;
+                        SimulationLog.Add("TRADE", $"Caravan led by {alive.First().Name} arrived at {targetCamp.Name}, but the camp is abandoned. Returning home.", GlobalTick);
+                        continue;
+                    }
+                    bool hostIsHostile = targetOwner != null && targetOwner.Governance == GovernanceType.Autocracy
+                        && targetOwner.Members.Any(m => m.HasTrait(NpcTrait.Ruthless));
+
+                    // Pokud je cílový tábor nepřátelský, karavanu neřešíme tady -> propadne do EncounterEvent
+                    if (hostIsHostile && targetOwner!.IsAtHome) continue;
+
+                    int swaps = 0;
+                    for (int attempt = 0; attempt < 3; attempt++)
+                    {
+                        Item? desired = !string.IsNullOrEmpty(caravan.WantedItemKey)
+                            ? targetCamp.Storage.FirstOrDefault(i => string.Equals(i.ItemKey, caravan.WantedItemKey, StringComparison.OrdinalIgnoreCase))
+                            : null;
+
+                        desired ??= targetCamp.Storage.FirstOrDefault(i => i.Category == zombie_hra.items.ItemCategory.Material || i.Category == zombie_hra.items.ItemCategory.Medical);
+                        if (desired == null) break;
+
+                        // Najdeme zboží u karavany, které může nabídnout (nechává si aspoň 1 jídlo na zpáteční cestu)
+                        NpcEntity? seller = null;
+                        Item? offered = null;
+                        foreach (var trader in alive)
+                        {
+                            int foodCount = trader.Inventory.Count(i => i.Category == zombie_hra.items.ItemCategory.Food);
+                            offered = trader.Inventory.FirstOrDefault(i =>
+                                !string.Equals(i.ItemKey, caravan.WantedItemKey, StringComparison.OrdinalIgnoreCase) &&
+                                (i.Category != zombie_hra.items.ItemCategory.Food || foodCount > 1));
+
+                            if (offered != null)
+                            {
+                                seller = trader;
+                                break;
+                            }
+                        }
+
+                        if (seller == null || offered == null) break;
+
+                        seller.Inventory.Remove(offered);
+                        targetCamp.Storage.Add(offered);
+
+                        targetCamp.Storage.Remove(desired);
+                        if (!seller.TryAddItem(desired))
+                            alive.OrderByDescending(m => m.RemainingCarryWeight).First().TryAddItem(desired);
+
+                        swaps++;
+                    }
+
+                    caravan.TradeCompleted = true;
+                    var leadTrader = alive.First();
+
+                    if (swaps > 0)
+                    {
+                        SimulationLog.Add("TRADE", $"Caravan led by {leadTrader.Name} completed {swaps} trade(s) with {targetCamp.Name}!", GlobalTick);
+                        if (targetOwner != null)
+                        {
+                            var hostLeader = targetOwner.Members.FirstOrDefault(m => m.CurrentState != EntityState.Dead);
+                            if (hostLeader != null)
+                            {
+                                leadTrader.ModifyRelationship(hostLeader, +15, +10);
+                                hostLeader.ModifyRelationship(leadTrader, +15, +10);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        SimulationLog.Add("TRADE", $"Caravan led by {leadTrader.Name} visited {targetCamp.Name} but found nothing to swap.", GlobalTick);
+                    }
+                }
+
+                // 2. PŘÍJEZD NÁJEZDNÍKŮ DO NEBRÁNĚNÉHO TÁBORA
+                if (party.Behavior is RaiderBehavior raider && !raider.RaidCompleted &&
+                    party.CurrentChunkX == raider.TargetCampX && party.CurrentChunkY == raider.TargetCampY)
+                {
+                    var targetCamp = Map.GetChunk(raider.TargetCampX, raider.TargetCampY)?.Camp;
+                    if (targetCamp == null)
+                    {
+                        raider.RaidCompleted = true;
+                        continue;
+                    }
+
+                    bool hasDefenders = Parties.Any(p => !p.IsSameFactionAs(party)
+                        && p.CurrentChunkX == raider.TargetCampX && p.CurrentChunkY == raider.TargetCampY
+                        && p.Members.Any(m => m.CurrentState != EntityState.Dead));
+
+                    // Pokud jsou tam obránci, vyřeší to EncounterEvent; pokud je tábor prázdný, rovnou rabují
+                    if (hasDefenders) continue;
+
+                    int stolen = 0;
+                    for (int i = targetCamp.Storage.Count - 1; i >= 0 && stolen < 6; i--)
+                    {
+                        var loot = targetCamp.Storage[i];
+                        var carrier = alive.OrderByDescending(m => m.RemainingCarryWeight).FirstOrDefault(m => m.TryAddItem(loot));
+                        if (carrier != null)
+                        {
+                            targetCamp.Storage.RemoveAt(i);
+                            stolen++;
+                        }
+                    }
+
+                    raider.RaidCompleted = true;
+                    SimulationLog.Add("COMBAT", $"Raiders led by {alive.First().Name} pillaged undefended {targetCamp.Name} and stole {stolen} item(s)!", GlobalTick);
                 }
             }
         }

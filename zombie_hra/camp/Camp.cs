@@ -17,7 +17,7 @@ public class Camp
     public List<CampStructure> Structures { get; } = new();
     public CampMetrics Metrics { get; private set; } = new();
     public Dictionary<Guid, CampRole> Roster { get; } = new();
-
+    public int LastCaravanTick { get; set; } = -25;
     public Camp(string name, int chunkX, int chunkY, Guid ownerPartyId, int currentTick)
     {
         Name = name;
@@ -89,8 +89,8 @@ public class Camp
             var bp = BlueprintDatabase.Get(s.BlueprintId);
             if (bp == null) return 0;
 
-            if (string.Equals(bp.StaffingRole, "Medic", StringComparison.OrdinalIgnoreCase))
-                return hasInjured ? 100 : 40;
+            if (string.Equals(bp.StaffingRole, "Medic", StringComparison.OrdinalIgnoreCase) && !hasInjured)
+                return 0;
 
             if (bp.Components.OfType<ProducerComponent>().Any(p => string.Equals(p.OutputCategory, "Food", StringComparison.OrdinalIgnoreCase)))
                 return foodLow ? 95 : 70;
@@ -119,6 +119,7 @@ public class Camp
 
             if (string.Equals(role, "Medic", StringComparison.OrdinalIgnoreCase))
             {
+                if (!hasInjured) return null;
                 return availableWorkers
                     .Where(m => m.Skills.Medicine >= 3)
                     .OrderByDescending(m => m.Skills.Medicine)
@@ -143,26 +144,44 @@ public class Camp
             return availableWorkers.FirstOrDefault();
         }
 
-        // 1. PRŮCHOD: 1 člověk do každé obsluhované budovy (aby fungovala)
+        // Volný výkon po odečtení pasivních spotřebičů (lednice, mrazák, elektrický plot)
+        int totalPower = Structures
+            .Where(s => s.Integrity > 0 && s.HasFuel)
+            .Sum(s => BlueprintDatabase.Get(s.BlueprintId)?.Components.OfType<PowerGridComponent>().Sum(p => p.Produces) ?? 0);
+
+        int passiveConsumed = Structures
+            .Where(s => s.Integrity > 0 && s.HasFuel)
+            .Where(s => !(BlueprintDatabase.Get(s.BlueprintId)?.RequiresStaffing ?? false))
+            .Sum(s => BlueprintDatabase.Get(s.BlueprintId)?.Components.OfType<PowerGridComponent>().Sum(p => p.Consumes) ?? 0);
+
+        int freePowerForStaffed = Math.Max(0, totalPower - passiveConsumed);
+
+        // 1. PRŮCHOD: 1 člověk do každé obsluhované budovy (jen pokud má dost proudu)
         foreach (var item in staffedStructures)
         {
+            int consumes = item.Blueprint!.Components.OfType<PowerGridComponent>().Sum(p => p.Consumes);
+            if (consumes > 0 && freePowerForStaffed < consumes)
+                continue;
+
             var worker = PickWorkerFor(item.Blueprint!);
             if (worker != null)
             {
                 item.Structure.AssignedWorkerIds.Add(worker.Id);
                 item.Structure.IsStaffed = true;
                 availableWorkers.Remove(worker);
+                if (consumes > 0) freePowerForStaffed -= consumes;
             }
         }
 
-        // 2. PRŮCHOD: zbývající volné lidi doplníme až do MaxWorkers (znásobí efekt/produkci)
+        // 2. PRŮCHOD: doplnit do MaxWorkers jen u budov, které už v 1. průchodu dostaly obsluhu
         bool assignedAny;
         do
         {
             assignedAny = false;
             foreach (var item in staffedStructures)
             {
-                if (item.Structure.AssignedWorkersCount >= item.Blueprint!.MaxWorkers) continue;
+                if (!item.Structure.IsStaffed || item.Structure.AssignedWorkersCount >= item.Blueprint!.MaxWorkers)
+                    continue;
 
                 var worker = PickWorkerFor(item.Blueprint);
                 if (worker != null)
@@ -186,7 +205,7 @@ public class Camp
         var m = new CampMetrics();
 
         // 1. Průchod: celková výroba elektřiny z nepoškozených a obsloužených zdrojů
-        foreach (var s in Structures.Where(x => x.Integrity > 0 && x.IsStaffed))
+        foreach (var s in Structures.Where(x => x.Integrity > 0 && x.IsStaffed && x.HasFuel))
         {
             var bp = BlueprintDatabase.Get(s.BlueprintId);
             if (bp == null) continue;
@@ -202,7 +221,7 @@ public class Camp
         int availablePower = m.PowerProduced;
         foreach (var s in Structures)
         {
-            if (s.Integrity <= 0 || !s.IsStaffed)
+            if (s.Integrity <= 0 || !s.IsStaffed || !s.HasFuel)
             {
                 s.IsPowered = false;
                 continue;
@@ -258,6 +277,9 @@ public class Camp
                             case "comfort":
                                 m.Comfort += stat.Value;
                                 break;
+                            case "coldstorage":
+                                m.ColdStorageLevel += stat.Value;
+                                break;
                         }
                         break;
 
@@ -283,6 +305,115 @@ public class Camp
         Metrics = m;
     }
 
+    /// <summary>
+    /// Spotřebovává palivo u generátorů (např. diesel_generator). Bez paliva se zdroj vypne.
+    /// </summary>
+    public void ProcessPowerUpkeep(int currentTick)
+    {
+        int neededPower = Structures
+    .Where(s => s.Integrity > 0 && s.IsStaffed)
+    .Sum(s => BlueprintDatabase.Get(s.BlueprintId)?.Components.OfType<PowerGridComponent>().Sum(p => p.Consumes) ?? 0);
+
+        int renewablePower = Structures
+            .Where(s => s.Integrity > 0 && s.IsStaffed)
+            .Sum(s =>
+            {
+                var bp = BlueprintDatabase.Get(s.BlueprintId);
+                if (bp == null) return 0;
+                int mult = bp.RequiresStaffing ? s.AssignedWorkersCount : 1;
+                return bp.Components.OfType<PowerGridComponent>()
+                    .Where(p => string.IsNullOrEmpty(p.FuelItemKey))
+                    .Sum(p => p.Produces * mult);
+            });
+
+        // Pokud nic nežere proud (nebo vše utáhnou soláry/vodní elektrárna), generátor zůstane ve standby a nepálí palivo
+        if (neededPower <= renewablePower)
+        {
+            RecalculateMetrics();
+            return;
+        }
+
+        foreach (var s in Structures.Where(x => x.Integrity > 0 && x.IsStaffed))
+        {
+            var bp = BlueprintDatabase.Get(s.BlueprintId);
+            if (bp == null) continue;
+
+            var fueledGrid = bp.Components
+                .OfType<PowerGridComponent>()
+                .FirstOrDefault(p => !string.IsNullOrEmpty(p.FuelItemKey) && p.FuelIntervalTicks > 0);
+
+            if (fueledGrid == null)
+            {
+                s.HasFuel = true;
+                continue;
+            }
+
+            // Pokud běží, palivo pálí jen v intervalu; pokud stojí bez paliva, každý tah zkusí nastartovat
+            bool needsFuelNow = !s.HasFuel || (currentTick % fueledGrid.FuelIntervalTicks == 0);
+            if (!needsFuelNow) continue;
+
+            var fuelItem = Storage.FirstOrDefault(i => string.Equals(i.ItemKey, fueledGrid.FuelItemKey, StringComparison.OrdinalIgnoreCase));
+            if (fuelItem != null)
+            {
+                Storage.Remove(fuelItem);
+                if (!s.HasFuel)
+                {
+                    SimulationLog.Add("CAMP", $"{bp.Name} in {Name} was refueled and restarted.", currentTick);
+                }
+                s.HasFuel = true;
+            }
+            else
+            {
+                if (s.HasFuel)
+                {
+                    SimulationLog.Add("CAMP", $"{bp.Name} in {Name} ran out of {fueledGrid.FuelItemKey} and shut down!", currentTick);
+                }
+                s.HasFuel = false;
+            }
+        }
+
+        RecalculateMetrics();
+    }
+
+    /// <summary>
+    /// Odpočítává trvanlivost jídla ve skladu podle úrovně chlazení (ColdStorageLevel).
+    /// </summary>
+    public void ProcessFoodSpoilage(int currentTick)
+    {
+        RecalculateMetrics();
+
+        // Úroveň 3+ (mrazák pod proudem) zcela zastaví kažení
+        if (Metrics.ColdStorageLevel >= 3) return;
+
+        // Úroveň 2 (lednice): 5x pomaleji | Úroveň 1 (sklep): 2x pomaleji | Úroveň 0: každý tah
+        bool shouldDecay = Metrics.ColdStorageLevel switch
+        {
+            2 => currentTick % 5 == 0,
+            1 => currentTick % 2 == 0,
+            _ => true
+        };
+
+        if (!shouldDecay) return;
+
+        int spoiledCount = 0;
+        for (int i = Storage.Count - 1; i >= 0; i--)
+        {
+            if (Storage[i] is FoodItem food && !food.IsNonPerishable)
+            {
+                food.TickSpoilage(1);
+                if (food.IsSpoiled)
+                {
+                    Storage.RemoveAt(i);
+                    spoiledCount++;
+                }
+            }
+        }
+
+        if (spoiledCount > 0)
+        {
+            SimulationLog.Add("CAMP", $"{spoiledCount} perishable food item(s) spoiled in {Name}'s storage.", currentTick);
+        }
+    }
     public int GetDefenseRating(IEnumerable<Party> partiesAtCamp)
     {
         RecalculateMetrics();
@@ -335,8 +466,11 @@ public class Camp
             int damage = 0;
 
             // Aktivní pasti se opotřebí při každém útoku
-            foreach (var trap in bp.Components.OfType<DefenseTrapComponent>())
-                damage += trap.IntegrityWearPerAttack;
+            if (s.IsFunctional)
+            {
+                foreach (var trap in bp.Components.OfType<DefenseTrapComponent>())
+                    damage += trap.IntegrityWearPerAttack;
+            }
 
             // Při prolomení dostane zásah každá obranná budova
             bool isDefense = bp.Components.OfType<StatModifierComponent>()
@@ -393,7 +527,7 @@ public class Camp
             }
         }
 
-        // 2. PRODUKČNÍ BUDOVY (násobeno přesně počtem přidělených lidí v dané budově)
+        // 2. PRODUKČNÍ BUDOVY (násobeno počtem přidělených lidí + spotřeba případných vstupů)
         foreach (var s in Structures.Where(x => x.IsFunctional))
         {
             var bp = BlueprintDatabase.Get(s.BlueprintId);
@@ -417,16 +551,42 @@ public class Camp
                 int cap = Math.Max(prod.MaxStorageCap, (ownerParty?.Members.Count ?? 3) * 4);
                 if (currentInStorage >= cap) continue;
 
-                int toProduce = Math.Min(prod.OutputCount * workerMult, cap - currentInStorage);
-                for (int i = 0; i < toProduce; i++)
+                for (int batch = 0; batch < workerMult && currentInStorage < cap; batch++)
                 {
-                    Item created = cat switch
+                    // Ověření a spotřebování vstupních surovin pro 1 dávku
+                    if (prod.InputMaterials.Count > 0)
                     {
-                        ItemCategory.Food => new FoodItem(prod.OutputName, 20, prod.NutritionValue, 9999),
-                        ItemCategory.Medical => new MedicalItem(prod.OutputName, 30, 30),
-                        _ => MaterialDatabase.CreateItem(prod.OutputItemKey)
-                    };
-                    Storage.Add(created);
+                        bool hasInputs = prod.InputMaterials.All(req =>
+                            Storage.Count(i => string.Equals(i.ItemKey, req.Key, StringComparison.OrdinalIgnoreCase)) >= req.Value);
+
+                        if (!hasInputs) break;
+
+                        foreach (var req in prod.InputMaterials)
+                        {
+                            int toRemove = req.Value;
+                            for (int idx = Storage.Count - 1; idx >= 0 && toRemove > 0; idx--)
+                            {
+                                if (string.Equals(Storage[idx].ItemKey, req.Key, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    Storage.RemoveAt(idx);
+                                    toRemove--;
+                                }
+                            }
+                        }
+                    }
+
+                    int toProduce = Math.Min(prod.OutputCount, cap - currentInStorage);
+                    for (int i = 0; i < toProduce; i++)
+                    {
+                        Item created = cat switch
+                        {
+                            ItemCategory.Food => new FoodItem(prod.OutputName, 20, prod.NutritionValue, prod.ExpirationTicks),
+                            ItemCategory.Medical => new MedicalItem(prod.OutputName, 30, 30),
+                            _ => MaterialDatabase.CreateItem(prod.OutputItemKey)
+                        };
+                        Storage.Add(created);
+                        currentInStorage++;
+                    }
                 }
             }
         }
@@ -577,10 +737,12 @@ public class Camp
                 projectNeedsMaterials = ownerParty.CurrentProject.GetMissingMaterials(bp).Count > 0;
         }
 
-        int targetGuards = totalFactionSize >= 4 ? (ownerParty.Governance == GovernanceType.Autocracy ? 1 : 2) : 0;
-        int targetFarmers = foodLow ? Math.Max(1, totalFactionSize / 3) : 1;
+        int targetFarmers = foodLow
+            ? Math.Max(1, (int)Math.Ceiling(totalFactionSize / 2.5))
+            : Math.Max(1, totalFactionSize / 3);
         int targetCrafters = hasActiveProject && !projectNeedsMaterials ? Math.Max(2, totalFactionSize / 3) : 1;
-        int targetLooters = projectNeedsMaterials ? Math.Max(2, totalFactionSize / 3) : (totalFactionSize >= 3 ? 2 : 1);
+        int targetLooters = totalFactionSize >= 5 ? 2 : (totalFactionSize >= 3 ? 1 : 0);
+        int targetGuards = totalFactionSize >= 5 ? (ownerParty.Governance == GovernanceType.Autocracy ? 1 : 2) : (totalFactionSize >= 4 ? 1 : 0);
 
         void AssignBest(CampRole role, int count, Func<NpcEntity, int> scoreFunc)
         {
@@ -595,10 +757,11 @@ public class Camp
             }
         }
 
+        // Jídlo má vždy přednost před zbytkem
+        AssignBest(CampRole.Farmer, targetFarmers, m => m.Skills.Medicine * 2 + m.Skills.Crafting + m.Stats.Strength / 10);
         AssignBest(CampRole.Crafter, targetCrafters, m => m.Skills.Crafting * 3 + m.Stats.Intelligence / 10);
         AssignBest(CampRole.Looter, targetLooters, m => m.Skills.Scavenging * 3 + m.Skills.Combat + (m.CanGoOnExpedition ? 5 : -25));
         AssignBest(CampRole.Guard, targetGuards, m => m.GetCombatPower() + m.Skills.Medicine * 4);
-        AssignBest(CampRole.Farmer, targetFarmers, m => m.Skills.Medicine * 2 + m.Skills.Crafting + m.Stats.Strength / 10);
 
         foreach (var leftover in pool)
         {

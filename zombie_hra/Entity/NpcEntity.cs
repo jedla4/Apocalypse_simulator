@@ -137,27 +137,60 @@ namespace zombie_hra.Entity
 
         private void ApplyMetabolism(Party myParty)
         {
+            // 1. Odpočet trvanlivosti jídla v batohu
+            for (int i = Inventory.Count - 1; i >= 0; i--)
+            {
+                if (Inventory[i] is FoodItem f && !f.IsNonPerishable)
+                {
+                    f.TickSpoilage(1);
+                    // Pokud postava zrovna nehladoví, zkažené jídlo z batohu vyhodí
+                    if (f.IsSpoiled && Stats.Satiety >= 40)
+                    {
+                        Inventory.RemoveAt(i);
+                    }
+                }
+            }
+
             Stats.Satiety = Math.Max(0, Stats.Satiety - SimulationConfig.SatietyDecayPerTick);
 
             while (Stats.Satiety <= SimulationConfig.AutoEatSatietyThreshold && CurrentState != EntityState.Dead)
             {
-                // 1. Nejdřív vlastní jídlo
-                FoodItem? ownFood = Inventory.OfType<FoodItem>().FirstOrDefault();
+                // 1. Nejdřív vlastní nezkazené jídlo (přednostně to, které se zkazí nejdřív)
+                FoodItem? ownFood = Inventory.OfType<FoodItem>()
+                    .Where(f => !f.IsSpoiled)
+                    .OrderBy(f => f.ExpirationTime)
+                    .FirstOrDefault();
+
                 if (ownFood != null)
                 {
                     EatItem(ownFood);
                     continue;
                 }
 
+                // 1b. Zoufalství: při velkém hladu sní i zkažené jídlo s rizikem otravy
+                if (Stats.Satiety <= 25)
+                {
+                    FoodItem? spoiledFood = Inventory.OfType<FoodItem>().FirstOrDefault(f => f.IsSpoiled);
+                    if (spoiledFood != null)
+                    {
+                        EatItem(spoiledFood);
+                        continue;
+                    }
+                }
+
                 // 2. Otrokovi nikdo dobrovolně nedá
                 if (Role == PartyRole.Slave)
                     break;
 
-                // 3. Hledání jídla u spojenců
+                // 3. Hledání nezkazeného jídla u spojenců
                 FoodItem? sharedFood = null;
                 foreach (var ally in myParty.Members.Where(m => m != this && m.CurrentState != EntityState.Dead))
                 {
-                    var candidate = ally.Inventory.OfType<FoodItem>().FirstOrDefault();
+                    var candidate = ally.Inventory.OfType<FoodItem>()
+                        .Where(f => !f.IsSpoiled)
+                        .OrderBy(f => f.ExpirationTime)
+                        .FirstOrDefault();
+
                     if (candidate == null) continue;
 
                     if (myParty.Governance == GovernanceType.Autocracy && Role == PartyRole.Leader)
@@ -182,7 +215,6 @@ namespace zombie_hra.Entity
                 else
                     break;
             }
-
 
             // Propojení jídla na stav Starvation
             var starvation = Conditions.FirstOrDefault(c => c.Type == ConditionType.Starvation);
@@ -209,12 +241,24 @@ namespace zombie_hra.Entity
                     Conditions.Remove(starvation);
             }
         }
+
         public void EatItem(Item food)
         {
             if (food is FoodItem edibleFood)
             {
-                Stats.Satiety = Math.Min(100, Stats.Satiety + edibleFood.NutritionValue);
+                int nutrition = edibleFood.IsSpoiled
+                    ? Math.Max(5, edibleFood.NutritionValue / 2)
+                    : edibleFood.NutritionValue;
+
+                Stats.Satiety = Math.Min(100, Stats.Satiety + nutrition);
                 Inventory.Remove(food);
+
+                if (edibleFood.IsSpoiled && _rnd.Next(100) < 45)
+                {
+                    AddCondition(new HealthCondition(ConditionType.Illness, "Food Poisoning", 25, isContagious: false));
+                    SimulationLog.Add("HEALTH", $"{Name} got Food Poisoning from eating spoiled {edibleFood.Name}!", _currentTick);
+                    AddMemory(_currentTick, "HEALTH", $"Got sick after eating spoiled {edibleFood.Name}.");
+                }
             }
         }
         private void ProcessHealthTick(Party myParty, int globalTick)
@@ -403,10 +447,13 @@ namespace zombie_hra.Entity
                 if (item.Category != ItemCategory.Medical) return false;
 
                 if (condType == ConditionType.BleedingWound || condType == ConditionType.DeepWound)
-                    return item.ItemKey == "dirty_bandage" || item.ItemKey == "first_aid_kit" || item.ItemKey == "improvised_bandage";
+                    return item.ItemKey is "dirty_bandage" or "first_aid_kit" or "improvised_bandage" or "herbal_poultice";
+
+                if (condType == ConditionType.Fracture)
+                    return item.ItemKey is "wooden_splint" or "first_aid_kit";
 
                 if (condType == ConditionType.Infection || condType == ConditionType.Illness)
-                    return item.ItemKey == "antibiotics" || item.ItemKey == "first_aid_kit";
+                    return item.ItemKey is "antibiotics" or "crafted_antibiotics" or "first_aid_kit" or "herbal_poultice";
 
                 return false;
             }
@@ -527,6 +574,9 @@ namespace zombie_hra.Entity
 
         private void PerformLocalAction(WorldMap map)
         {
+            bool isAtOwnCamp = _currentParty != null && _currentParty.IsAtHome;
+            if (isAtOwnCamp) return;
+
             var chunk = map.Chunks[ChunkX, ChunkY];
             ChunkType currentTerrain = chunk?.Type ?? ChunkType.Forest;
             List<Item> foundItems = LootDatabase.RollForLoot(_rnd, currentTerrain);
@@ -549,7 +599,6 @@ namespace zombie_hra.Entity
             }
 
             // Riziko přepadení zombíkem při prohledávání ruin mimo vlastní tábor
-            bool isAtOwnCamp = _currentParty != null && _currentParty.IsAtHome;
             if (!isAtOwnCamp && (currentTerrain == ChunkType.City || currentTerrain == ChunkType.Town))
             {
                 int ambushChance = currentTerrain == ChunkType.City ? 6 : 3;

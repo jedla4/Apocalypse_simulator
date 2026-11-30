@@ -10,7 +10,9 @@ public enum ShortTermGoalType
     MoveToTargetParty,   // Přesouvat se k cílové skupině (pro SeekAllies / Raid)
     Explore,              // Běžný průzkum mapy
     ReturnToCamp,
-    GuardCamp
+    GuardCamp,
+    TradeAtCamp,
+    RaidCamp
 }
 public class ShortTermGoal
 {
