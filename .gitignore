@@ -1,0 +1,35 @@
+# .NET build a výstupní složky
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+publish/
+*.dll
+*.exe
+*.pdb
+
+# Visual Studio, Rider a VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Specifické pro zombie_hra (generované logy, exporty map, budoucí SQLite DB)
+LLM_ContextLogs/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Lokální tajné klíče a konfigurace
+.env
+.env.*
+appsettings.Development.json
+secrets.json
+
+# Systémové soubory (Windows / macOS)
+Thumbs.db
+Desktop.ini
+.DS_Store

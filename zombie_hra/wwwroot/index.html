@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>Zombie Simulace</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div style="width: 640px;">
+        <canvas id="gameCanvas" width="640" height="640"></canvas>
+        <h3>🌍 Globální deník událostí</h3>
+        <div id="logFilters">
+            <button class="filter-btn" data-cat="COMBAT" onclick="toggleLogFilter('COMBAT', this)">COMBAT</button>
+            <button class="filter-btn" data-cat="MUTINY" onclick="toggleLogFilter('MUTINY', this)">MUTINY</button>
+            <button class="filter-btn" data-cat="TYRANNY" onclick="toggleLogFilter('TYRANNY', this)">TYRANNY</button>
+            <button class="filter-btn" data-cat="ENSLAVEMENT" onclick="toggleLogFilter('ENSLAVEMENT', this)">ENSLAVEMENT</button>
+            <button class="filter-btn" data-cat="POLITICS" onclick="toggleLogFilter('POLITICS', this)">POLITICS</button>
+            <button class="filter-btn" data-cat="CRAFT" onclick="toggleLogFilter('CRAFT', this)">CRAFT</button>
+            <button class="filter-btn" data-cat="GOAL" onclick="toggleLogFilter('GOAL', this)">GOAL</button>
+            <button class="filter-btn" data-cat="PROJECT" onclick="toggleLogFilter('PROJECT', this)">PROJECT</button>
+            <button class="filter-btn" data-cat="CAMP" onclick="toggleLogFilter('CAMP', this)">CAMP</button>
+            <button class="filter-btn" data-cat="DISCOVERY" onclick="toggleLogFilter('DISCOVERY', this)">DISCOVERY</button>
+            <button class="filter-btn" data-cat="LLM" onclick="toggleLogFilter('LLM', this)">LLM</button>
+            <button class="filter-btn" data-cat="TRADE" onclick="toggleLogFilter('TRADE', this)">TRADE</button>
+            <button class="filter-btn" data-cat="EXTORT" onclick="toggleLogFilter('EXTORT', this)">EXTORT</button>
+            <button class="filter-btn" data-cat="SYSTEM" onclick="toggleLogFilter('SYSTEM', this)">SYSTEM</button>
+            <button class="filter-btn" data-cat="HEALTH" onclick="toggleLogFilter('HEALTH', this)">HEALTH</button>
+            <button class="filter-btn" data-cat="DEATH" onclick="toggleLogFilter('DEATH', this)">DEATH</button>
+            <button class="filter-btn" data-cat="HORDE" onclick="toggleLogFilter('HORDE', this)">HORDE</button>
+        </div>
+        <div id="eventLogPanel">
+            <em>Čekám na první události...</em>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2 id="tickDisplay">Tick: 0</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button onclick="sendTick(1)">1 Tah</button>
+            <button onclick="sendTick(3)">3 Tahy</button>
+            <button onclick="sendTick(10)">10 Tahů</button>
+            <button id="btnToggleLlm" class="btn-llm-on" onclick="toggleLlm()">🤖 LLM: ZAP</button>
+        </div>
+
+        <div style="display: flex; gap: 6px; align-items: center;">
+            <select id="scenarioSelect" style="background: #2c2c2c; color: #fff; border: 1px solid #555; padding: 8px; border-radius: 4px; flex: 1;">
+                <option value="default">🌍 Klasická simulace</option>
+                <option value="encounter_duel">⚔️ LLM Duel (2 skupiny na [8,8])</option>
+                <option value="pre_mutiny">🔥 Těsně před vzpourou</option>
+                <option value="crafting_test">🛠️ Test craftingu</option>
+                <option value="alliance_test">🤝 Test aliancí (2 samotáři na [8,8])</option>
+                <option value="project_test">project_test</option>
+                <option value="democratic_camp">🏕️ Demokratická osada (7 lidí + tábor)</option>
+            </select>
+            <button onclick="loadScenario()">Načíst</button>
+        </div>
+
+        <h3>Skupiny na mapě (Klikni na postavu):</h3>
+        <div id="entitiesContainer">
+            <div id="entitiesList">Načítám data...</div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+[
+  { "key": "wood", "name": "Wooden Planks", "weight": 2.0, "value": 4, "tier": 1, "primaryBiome": "Forest", "biomeWeights": { "Forest": 35, "Village": 25, "Water": 20, "Town": 8 } },
+  { "key": "stone", "name": "Stone & Bricks", "weight": 3.0, "value": 4, "tier": 1, "primaryBiome": "Village", "biomeWeights": { "Village": 20, "Forest": 15, "Town": 10, "Water": 15 } },
+  { "key": "scrap_metal", "name": "Scrap Metal", "weight": 2.0, "value": 6, "tier": 1, "primaryBiome": "Town", "biomeWeights": { "Town": 25, "City": 20, "Village": 15, "Water": 10 } },
+  { "key": "cloth", "name": "Cloth / Fabric", "weight": 0.4, "value": 8, "tier": 1, "primaryBiome": "Town", "biomeWeights": { "Town": 18, "Village": 18, "City": 12, "Forest": 6 } },
+  { "key": "leather", "name": "Leather / Rubber", "weight": 0.8, "value": 10, "tier": 1, "primaryBiome": "Village", "biomeWeights": { "Village": 14, "Town": 12, "Forest": 10, "City": 6 } },
+  { "key": "plastic", "name": "Plastic & Tarps", "weight": 0.5, "value": 8, "tier": 1, "primaryBiome": "Town", "biomeWeights": { "Town": 16, "City": 14, "Village": 8 } },
+  { "key": "glass", "name": "Window Glass", "weight": 1.5, "value": 12, "tier": 1, "primaryBiome": "City", "biomeWeights": { "City": 18, "Town": 14, "Village": 5 } },
+  { "key": "electric_scrap", "name": "Electric Scrap", "weight": 1.0, "value": 15, "tier": 1, "primaryBiome": "City", "biomeWeights": { "City": 18, "Town": 12 } },
+  { "key": "chemicals", "name": "Industrial Chemicals", "weight": 0.8, "value": 16, "tier": 1, "primaryBiome": "City", "biomeWeights": { "City": 14, "Town": 10 } },
+  { "key": "alcohol", "name": "Alcohol Bottle", "weight": 0.6, "value": 18, "tier": 1, "primaryBiome": "Town", "biomeWeights": { "Town": 12, "City": 12, "Village": 6 } },
+  { "key": "herbs", "name": "Medicinal Herbs", "weight": 0.2, "value": 12, "tier": 1, "primaryBiome": "Forest", "biomeWeights": { "Forest": 22, "Village": 12 } },
+  { "key": "seeds", "name": "Packet of Seeds", "weight": 0.1, "value": 18, "tier": 1, "primaryBiome": "Forest", "biomeWeights": { "Forest": 18, "Village": 14 } },
+  { "key": "fuel", "name": "Fuel & Oil", "weight": 1.5, "value": 20, "tier": 1, "primaryBiome": "City", "biomeWeights": { "City": 12, "Town": 8 } },
+
+  { "key": "steel_plate", "name": "Steel Plate", "weight": 3.5, "value": 35, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 6, "Town": 3 } },
+  { "key": "mechanical_parts", "name": "Mechanical Parts", "weight": 2.0, "value": 32, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 6, "Town": 4 } },
+  { "key": "cement", "name": "Bag of Cement", "weight": 4.0, "value": 28, "tier": 2, "primaryBiome": "Town", "biomeWeights": { "Town": 6, "City": 5, "Village": 2 } },
+  { "key": "advanced_electric_kit", "name": "Advanced Electric Kit", "weight": 1.5, "value": 55, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 4, "Town": 2 } },
+  { "key": "medical_compound", "name": "Medical Compound", "weight": 0.5, "value": 45, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 5, "Town": 2 } },
+  { "key": "explosive_powder", "name": "Explosive Powder", "weight": 0.5, "value": 50, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 3, "Town": 1 } },
+
+  { "key": "engine", "name": "Combustion Engine", "weight": 10.0, "value": 120, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 2 } },
+  { "key": "turbine_part", "name": "Turbine / Alternator", "weight": 5.0, "value": 85, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 3 } },
+  { "key": "solar_cell", "name": "Solar Cell Panel", "weight": 3.0, "value": 90, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 3 } },
+  { "key": "battery_pack", "name": "Industrial Battery Pack", "weight": 6.0, "value": 75, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 4, "Town": 2 } },
+  { "key": "gun_parts", "name": "Firearm Parts", "weight": 2.5, "value": 95, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 3, "Town": 2 } },
+  { "key": "optics", "name": "Precision Optics", "weight": 1.0, "value": 70, "tier": 2, "primaryBiome": "City", "biomeWeights": { "City": 3, "Town": 1 } }
+]

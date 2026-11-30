@@ -1,0 +1,91 @@
+[
+  {
+    "id": "spike_barricade",
+    "name": "Wooden Spike Barricade",
+    "category": "Structure",
+    "icon": "🪵",
+    "effectSummary": "Cheap perimeter defense (+20 Def, reduces horde by 10)",
+    "minCraftingSkill": 1,
+    "requiredMaterials": { "wood": 5, "scrap_metal": 2 },
+    "requiredWorkTicks": 6,
+    "components": [
+      { "type": "StatModifier", "stat": "Defense", "value": 20 },
+      { "type": "DefenseTrap", "hordeStrengthReduction": 10, "integrityWearPerAttack": 15 }
+    ]
+  },
+  {
+    "id": "barbed_wire_perimeter",
+    "name": "Barbed Wire Perimeter",
+    "category": "Structure",
+    "icon": "⛓️",
+    "effectSummary": "Slows zombies down (+25 Def, reduces horde by 18)",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "scrap_metal": 6, "wood": 3 },
+    "requiredWorkTicks": 8,
+    "components": [
+      { "type": "StatModifier", "stat": "Defense", "value": 25 },
+      { "type": "DefenseTrap", "hordeStrengthReduction": 18, "integrityWearPerAttack": 12 }
+    ]
+  },
+  {
+    "id": "wooden_watchtower",
+    "name": "Wooden Watchtower",
+    "category": "Structure",
+    "icon": "🗼",
+    "effectSummary": "Elevated firing position for guards (+35 Def)",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "wood": 10, "scrap_metal": 3, "optics": 1 },
+    "requiredWorkTicks": 12,
+    "staffingRole": "Guard", "maxWorkers": 2,
+    "components": [
+      { "type": "StatModifier", "stat": "Defense", "value": 35 }
+    ]
+  },
+  {
+    "id": "reinforced_concrete_wall",
+    "name": "Reinforced Concrete Wall",
+    "category": "Structure",
+    "icon": "🧱",
+    "effectSummary": "Heavy fortification (+75 Def)",
+    "minCraftingSkill": 3,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "stone": 10, "cement": 3, "steel_plate": 2 },
+    "requiredWorkTicks": 20,
+    "components": [
+      { "type": "StatModifier", "stat": "Defense", "value": 75 }
+    ]
+  },
+  {
+    "id": "searchlight_tower",
+    "name": "Searchlight Watchtower",
+    "category": "Structure",
+    "icon": "🔦",
+    "effectSummary": "Powered tower (+60 Def, -20 horde strength, uses 15 power)",
+    "minCraftingSkill": 4,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "wood": 8, "steel_plate": 2, "electric_scrap": 4, "advanced_electric_kit": 1 },
+    "requiredWorkTicks": 18,
+    "staffingRole": "Guard", "maxWorkers": 2,
+    "components": [
+      { "type": "PowerGrid", "consumes": 15 },
+      { "type": "StatModifier", "stat": "Defense", "value": 60 },
+      { "type": "DefenseTrap", "hordeStrengthReduction": 20, "integrityWearPerAttack": 8 }
+    ]
+  },
+  {
+    "id": "electric_fence",
+    "name": "Electrified Perimeter Fence",
+    "category": "Structure",
+    "icon": "⚡",
+    "effectSummary": "High-voltage fence (+85 Def, -35 horde strength, uses 20 power)",
+    "minCraftingSkill": 4,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "scrap_metal": 12, "electric_scrap": 8, "battery_pack": 1, "advanced_electric_kit": 1 },
+    "requiredWorkTicks": 22,
+    "components": [
+      { "type": "PowerGrid", "consumes": 20 },
+      { "type": "StatModifier", "stat": "Defense", "value": 85 },
+      { "type": "DefenseTrap", "hordeStrengthReduction": 35, "integrityWearPerAttack": 10 }
+    ]
+  }
+]

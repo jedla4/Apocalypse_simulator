@@ -1,0 +1,76 @@
+[
+  {
+    "id": "workshop",
+    "name": "Survival Workshop",
+    "category": "Structure",
+    "icon": "🛠️",
+    "effectSummary": "Unlocks advanced crafting stations & reinforced structures",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "wood": 6, "scrap_metal": 6, "mechanical_parts": 1 },
+    "requiredWorkTicks": 12,
+    "staffingRole": "Crafter", "maxWorkers": 2,
+    "components": [
+      { "type": "StationProvider", "stations": ["workshop"] }
+    ]
+  },
+  {
+    "id": "blacksmith_forge",
+    "name": "Blacksmith Forge",
+    "category": "Structure",
+    "icon": "⚒️",
+    "effectSummary": "Unlocks steel weapons and heavy plate armor crafting",
+    "minCraftingSkill": 3,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "stone": 10, "scrap_metal": 8, "cement": 2 },
+    "requiredWorkTicks": 16,
+    "staffingRole": "Crafter", "maxWorkers": 2,
+    "components": [
+      { "type": "StationProvider", "stations": ["forge"] }
+    ]
+  },
+  {
+    "id": "chemistry_lab",
+    "name": "Field Chemistry Lab",
+    "category": "Structure",
+    "icon": "⚗️",
+    "effectSummary": "Unlocks antibiotics & explosives synthesis (uses 10 power)",
+    "minCraftingSkill": 3,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "glass": 8, "chemicals": 4, "electric_scrap": 4 },
+    "requiredWorkTicks": 16,
+    "staffingRole": "Crafter", "maxWorkers": 2,
+    "components": [
+      { "type": "PowerGrid", "consumes": 10 },
+      { "type": "StationProvider", "stations": ["chemistry_bench"] }
+    ]
+  },
+  {
+    "id": "solar_array",
+    "name": "Solar Panel Array",
+    "category": "Structure",
+    "icon": "☀️",
+    "effectSummary": "Silent renewable electricity (+30 power)",
+    "minCraftingSkill": 3,
+    "requiredMaterials": { "scrap_metal": 6, "electric_scrap": 6, "solar_cell": 1, "battery_pack": 1 },
+    "requiredWorkTicks": 16,
+    "components": [
+      { "type": "PowerGrid", "produces": 30 },
+      { "type": "StationProvider", "stations": ["power_grid"] }
+    ]
+  },
+  {
+    "id": "diesel_generator",
+    "name": "Diesel Generator",
+    "category": "Structure",
+    "icon": "🔋",
+    "effectSummary": "Heavy electricity output (+60 power)",
+    "minCraftingSkill": 4,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "scrap_metal": 8, "electric_scrap": 6, "fuel": 4, "engine": 1 },
+    "requiredWorkTicks": 18,
+    "components": [
+      { "type": "PowerGrid", "produces": 60 },
+      { "type": "StationProvider", "stations": ["power_grid"] }
+    ]
+  }
+]

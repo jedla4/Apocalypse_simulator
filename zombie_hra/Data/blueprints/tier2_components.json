@@ -1,0 +1,75 @@
+[
+  {
+    "id": "craft_steel_plate",
+    "name": "Forge Steel Plate",
+    "category": "Component",
+    "effectSummary": "Refines scrap metal into a durable Steel Plate",
+    "minCraftingSkill": 3,
+    "requiredMaterials": { "scrap_metal": 5, "wood": 2 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Material", "name": "Steel Plate", "itemKey": "steel_plate", "weight": 3.5, "value": 35 }
+    ]
+  },
+  {
+    "id": "craft_mechanical_parts",
+    "name": "Assemble Mechanical Parts",
+    "category": "Component",
+    "effectSummary": "Crafts precision Mechanical Parts from scrap and oil",
+    "minCraftingSkill": 3,
+    "requiredMaterials": { "scrap_metal": 4, "fuel": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Material", "name": "Mechanical Parts", "itemKey": "mechanical_parts", "weight": 2.0, "value": 32 }
+    ]
+  },
+  {
+    "id": "craft_cement",
+    "name": "Mix Cement",
+    "category": "Component",
+    "effectSummary": "Produces Cement from crushed stone and chemicals",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "stone": 4, "chemicals": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Material", "name": "Bag of Cement", "itemKey": "cement", "weight": 4.0, "value": 28 }
+    ]
+  },
+  {
+    "id": "craft_advanced_electric_kit",
+    "name": "Assemble Advanced Electric Kit",
+    "category": "Component",
+    "effectSummary": "Builds complex electronics from electric scrap, plastic and glass",
+    "minCraftingSkill": 4,
+    "requiredMaterials": { "electric_scrap": 5, "plastic": 2, "glass": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Material", "name": "Advanced Electric Kit", "itemKey": "advanced_electric_kit", "weight": 1.5, "value": 55 }
+    ]
+  },
+  {
+    "id": "craft_medical_compound",
+    "name": "Synthesize Medical Compound",
+    "category": "Component",
+    "effectSummary": "Prepares sterile Medical Compound from herbs, alcohol and chemicals",
+    "minCraftingSkill": 1,
+    "minMedicineSkill": 3,
+    "requiredMaterials": { "herbs": 2, "alcohol": 1, "chemicals": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Material", "name": "Medical Compound", "itemKey": "medical_compound", "weight": 0.5, "value": 45 }
+    ]
+  },
+  {
+    "id": "craft_explosive_powder",
+    "name": "Mix Explosive Powder",
+    "category": "Component",
+    "effectSummary": "Produces Explosive Powder for traps and ammunition",
+    "minCraftingSkill": 4,
+    "requiredMaterials": { "chemicals": 3, "wood": 2 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Material", "name": "Explosive Powder", "itemKey": "explosive_powder", "weight": 0.5, "value": 50 }
+    ]
+  }
+]

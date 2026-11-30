@@ -1,0 +1,687 @@
+body {
+    font-family: sans-serif;
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+    background: #1e1e1e;
+    color: #fff;
+    height: 100vh;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+/* Přepínač LLM */
+.btn-llm-on {
+    background-color: #0e7490;
+    color: #ecfeff;
+    border: 1px solid #22d3ee;
+}
+
+    .btn-llm-on:hover {
+        background-color: #155e75;
+    }
+
+.btn-llm-off {
+    background-color: #374151;
+    color: #9ca3af;
+    border: 1px solid #4b5563;
+}
+
+    .btn-llm-off:hover {
+        background-color: #4b5563;
+    }
+
+/* Štítky pro zřízení a role */
+.badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+
+#eventLogPanel {
+    margin-top: 10px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 10px;
+    max-height: 280px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+.global-log-entry {
+    padding: 4px 8px;
+    margin-bottom: 4px;
+    border-left: 3px solid #777;
+    background: #242424;
+    border-radius: 2px;
+}
+
+.global-log-tick {
+    color: #888;
+    margin-right: 6px;
+}
+
+.global-log-cat {
+    font-weight: bold;
+    margin-right: 6px;
+}
+
+/* Barevné odlišení kategorií */
+.cat-COMBAT {
+    border-left-color: #e74c3c;
+}
+
+    .cat-COMBAT .global-log-cat {
+        color: #e74c3c;
+    }
+
+.cat-MUTINY {
+    border-left-color: #ff0055;
+    background: #2c161d;
+}
+
+    .cat-MUTINY .global-log-cat {
+        color: #ff4d88;
+    }
+
+.cat-TYRANNY {
+    border-left-color: #e67e22;
+}
+
+    .cat-TYRANNY .global-log-cat {
+        color: #e67e22;
+    }
+
+.cat-ENSLAVEMENT {
+    border-left-color: #9b59b6;
+}
+
+    .cat-ENSLAVEMENT .global-log-cat {
+        color: #bb8fce;
+    }
+
+.cat-POLITICS {
+    border-left-color: #f1c40f;
+}
+
+    .cat-POLITICS .global-log-cat {
+        color: #f1c40f;
+    }
+
+.cat-CRAFT {
+    border-left-color: #2ecc71;
+}
+
+    .cat-CRAFT .global-log-cat {
+        color: #2ecc71;
+    }
+
+.cat-LLM {
+    border-left-color: #00d2ff;
+    background: #13252c;
+}
+
+    .cat-LLM .global-log-cat {
+        color: #00d2ff;
+    }
+
+.cat-TRADE {
+    border-left-color: #22c55e;
+    background: #14281d;
+}
+
+    .cat-TRADE .global-log-cat {
+        color: #4ade80;
+    }
+
+.cat-EXTORT {
+    border-left-color: #ea580c;
+    background: #2c1a12;
+}
+
+    .cat-EXTORT .global-log-cat {
+        color: #fb923c;
+    }
+
+.cat-SYSTEM {
+    border-left-color: #9ca3af;
+}
+
+    .cat-SYSTEM .global-log-cat {
+        color: #9ca3af;
+    }
+
+.gov-Solo {
+    background: #4b5563;
+    color: #e5e7eb;
+}
+
+.gov-Democracy {
+    background: #1e8449;
+    color: #fff;
+}
+
+.gov-Autocracy {
+    background: #922b21;
+    color: #fff;
+}
+
+.role-Leader {
+    background: #d4ac0d;
+    color: #111;
+}
+
+.role-Member {
+    background: #2e86c1;
+    color: #fff;
+}
+
+.role-Slave {
+    background: #566573;
+    color: #f1c40f;
+    border: 1px dashed #f1c40f;
+}
+
+canvas {
+    background: #000;
+    border: 2px solid #444;
+    flex-shrink: 0;
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    width: 420px;
+    height: 100%;
+}
+
+#entitiesContainer {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding-right: 10px;
+}
+
+.party-card {
+    background: #2a2a2a;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    border-left: 4px solid #007acc;
+}
+
+.party-header {
+    font-weight: bold;
+    font-size: 16px;
+    margin-bottom: 10px;
+    color: #007acc;
+}
+
+.entity-card {
+    background: #333;
+    padding: 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    margin-top: 8px;
+    cursor: pointer;
+    border: 1px solid #444;
+    transition: 0.2s;
+}
+
+    .entity-card:hover {
+        border-color: #007acc;
+    }
+
+.dead {
+    opacity: 0.5;
+    text-decoration: line-through;
+}
+
+.entity-details {
+    display: none;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed #555;
+    font-size: 12px;
+}
+
+.log-entry {
+    color: #aaa;
+    margin-bottom: 4px;
+}
+
+.log-tick {
+    color: #007acc;
+    font-weight: bold;
+}
+
+.rel-entry {
+    display: flex;
+    justify-content: space-between;
+    background: #222;
+    padding: 4px;
+    border-radius: 3px;
+    margin-bottom: 3px;
+}
+
+.rel-trust {
+    color: #2ecc71;
+}
+
+.rel-respect {
+    color: #f1c40f;
+}
+
+button {
+    padding: 10px;
+    cursor: pointer;
+    background: #007acc;
+    color: white;
+    border: none;
+    font-weight: bold;
+    border-radius: 4px;
+}
+
+.trait-list {
+    margin: 4px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.trait-badge {
+    background: #3b2f4a;
+    color: #d8b4fe;
+    border: 1px solid #7e22ce;
+    padding: 1px 6px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #005f9e;
+}
+
+#logFilters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.filter-btn {
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: bold;
+    border: 1px solid #555;
+    border-radius: 4px;
+    background: #2c2c2c;
+    color: #fff;
+    cursor: pointer;
+    opacity: 1;
+}
+
+    .filter-btn.inactive {
+        opacity: 0.35;
+        text-decoration: line-through;
+    }
+
+.party-meta {
+    font-size: 11px;
+    color: #9ca3af;
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.weight-warn {
+    color: #f87171;
+    font-weight: bold;
+}
+
+.goal-banner {
+    margin-top: 6px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    background: #1f2937;
+    border-left: 3px solid #38bdf8;
+    color: #e5e7eb;
+}
+
+    .goal-banner.crisis {
+        background: #3f1d1d;
+        border-left-color: #ef4444;
+        color: #fecaca;
+        font-weight: bold;
+    }
+
+.project-box {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 5px;
+    background: #172033;
+    border: 1px solid #334155;
+    font-size: 11px;
+}
+
+.progress-track {
+    width: 100%;
+    height: 7px;
+    background: #0f172a;
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 4px 0;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #10b981, #34d399);
+    transition: width 0.25s ease;
+}
+
+.project-missing {
+    font-size: 10px;
+    color: #94a3b8;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #1e1e1e;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #555;
+    border-radius: 4px;
+}
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #888;
+    }
+/* --- NOVÉ KATEGORIE V LOG PANELU --- */
+.cat-GOAL {
+    border-left: 3px solid #38bdf8;
+    color: #bae6fd;
+}
+
+    .cat-GOAL .global-log-cat {
+        color: #38bdf8;
+        font-weight: bold;
+    }
+
+.cat-PROJECT {
+    border-left: 3px solid #10b981;
+    color: #a7f3d0;
+}
+
+    .cat-PROJECT .global-log-cat {
+        color: #34d399;
+        font-weight: bold;
+    }
+
+.cat-CAMP {
+    border-left: 3px solid #f59e0b;
+    color: #fde68a;
+}
+
+.cat-CAMP .global-log-cat {
+    color: #fbbf24;
+    font-weight: bold;
+}
+
+.cat-DISCOVERY {
+    border-left: 3px solid #c084fc;
+    color: #e9d5ff;
+}
+
+.cat-DISCOVERY .global-log-cat {
+    color: #c084fc;
+    font-weight: bold;
+}
+
+/* --- BAREVNÉ AKCENTY PRO TLAČÍTKA FILTRŮ --- */
+.filter-btn[data-cat="GOAL"] {
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+
+.filter-btn[data-cat="PROJECT"] {
+    border-color: #10b981;
+    color: #34d399;
+}
+
+.filter-btn[data-cat="CAMP"] {
+    border-color: #f59e0b;
+    color: #fbbf24;
+}
+
+.filter-btn[data-cat="DISCOVERY"] {
+    border-color: #c084fc;
+    color: #c084fc;
+}
+
+/* Vypnutý filtr ztlumí i barevný akcent */
+.filter-btn.inactive {
+    opacity: 0.35;
+    filter: grayscale(80%);
+}
+/* --- TÁBOROVÉ ROLE (CampRole) --- */
+.camp-role-Farmer {
+    background-color: #14532d;
+    color: #86efac;
+    border: 1px solid #22c55e;
+}
+
+.camp-role-Crafter {
+    background-color: #451a03;
+    color: #fcd34d;
+    border: 1px solid #f59e0b;
+}
+
+.camp-role-Looter {
+    background-color: #1e3a8a;
+    color: #93c5fd;
+    border: 1px solid #3b82f6;
+}
+
+.camp-role-Guard {
+    background-color: #450a0a;
+    color: #fca5a5;
+    border: 1px solid #ef4444;
+}
+/* --- ZDRAVOTNÍ STAVY A LOGY --- */
+.condition-list {
+    margin: 4px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.condition-badge {
+    padding: 1px 6px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.cond-untreated {
+    background: #450a0a;
+    color: #fca5a5;
+    border: 1px solid #ef4444;
+}
+
+.cond-treated {
+    background: #14532d;
+    color: #bbf7d0;
+    border: 1px solid #22c55e;
+}
+
+.cat-HEALTH {
+    border-left: 3px solid #f43f5e;
+    color: #fecdd3;
+}
+
+    .cat-HEALTH .global-log-cat {
+        color: #fb7185;
+        font-weight: bold;
+    }
+
+.cat-DEATH {
+    border-left: 3px solid #dc2626;
+    background: #2b1111;
+    color: #fca5a5;
+}
+
+    .cat-DEATH .global-log-cat {
+        color: #ef4444;
+        font-weight: bold;
+    }
+
+.filter-btn[data-cat="HEALTH"] {
+    border-color: #f43f5e;
+    color: #fb7185;
+}
+
+.filter-btn[data-cat="DEATH"] {
+    border-color: #dc2626;
+    color: #ef4444;
+}
+.cat-HORDE {
+    border-left: 3px solid #84cc16;
+    background: #1a2411;
+    color: #d9f99d;
+}
+
+    .cat-HORDE .global-log-cat {
+        color: #a3e635;
+        font-weight: bold;
+    }
+
+.filter-btn[data-cat="HORDE"] {
+    border-color: #84cc16;
+    color: #a3e635;
+}
+/* --- PŘEHLED TÁBORA A BUDOV --- */
+.camp-box {
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 6px;
+    background: #1c2128;
+    border: 1px solid #30363d;
+    font-size: 11px;
+    font-weight: normal;
+    color: #e5e7eb;
+}
+
+.camp-box-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    color: #fbbf24;
+}
+
+.camp-cap {
+    font-size: 10px;
+    color: #9ca3af;
+}
+
+.camp-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 4px 6px;
+    background: #11161d;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    font-size: 11px;
+}
+
+.metric-ok {
+    color: #4ade80;
+}
+
+.metric-warn {
+    color: #f87171;
+    font-weight: bold;
+}
+
+.structure-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.structure-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: #242b35;
+    border-left: 3px solid #22c55e;
+}
+
+    .structure-item.struct-inactive {
+        opacity: 0.65;
+        border-left-color: #ef4444;
+        background: #2b1d1d;
+    }
+
+.structure-meta {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 10px;
+}
+
+.staff-ok {
+    color: #93c5fd;
+}
+
+.staff-missing {
+    color: #fca5a5;
+    font-weight: bold;
+}
+
+.staff-passive {
+    color: #6b7280;
+    font-style: italic;
+}
+
+.power-missing {
+    color: #fbbf24;
+    font-weight: bold;
+}
+
+.int-good {
+    color: #4ade80;
+    font-weight: bold;
+}
+
+.int-mid {
+    color: #facc15;
+    font-weight: bold;
+}
+
+.int-low {
+    color: #f87171;
+    font-weight: bold;
+}
+
+.structure-empty {
+    color: #6b7280;
+    font-style: italic;
+    font-size: 10px;
+}

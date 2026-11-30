@@ -1,0 +1,116 @@
+[
+  {
+    "id": "wooden_splint",
+    "name": "Wooden Splint",
+    "category": "QuickCraft",
+    "effectSummary": "Stabilizes fractured limbs so they heal faster",
+    "minCraftingSkill": 1,
+    "requiredMaterials": { "wood": 1, "cloth": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Medical", "name": "Wooden Splint", "itemKey": "wooden_splint", "weight": 0.6, "value": 15, "treatsConditions": ["Fracture"] }
+    ]
+  },
+  {
+    "id": "herbal_poultice",
+    "name": "Herbal Poultice",
+    "category": "QuickCraft",
+    "effectSummary": "Natural remedy for bleeding wounds and mild illness",
+    "minCraftingSkill": 1,
+    "requiredMaterials": { "herbs": 2, "cloth": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Medical", "name": "Herbal Poultice", "itemKey": "herbal_poultice", "weight": 0.3, "value": 18, "treatsConditions": ["BleedingWound", "Illness"] }
+    ]
+  },
+  {
+    "id": "crafted_antibiotics",
+    "name": "Synthesized Antibiotics",
+    "category": "QuickCraft",
+    "effectSummary": "Treats severe infections and contagious illnesses",
+    "minCraftingSkill": 2,
+    "minMedicineSkill": 3,
+    "requiredStations": ["medical_table"],
+    "requiredMaterials": { "medical_compound": 1, "alcohol": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Medical", "name": "Synthesized Antibiotics", "itemKey": "crafted_antibiotics", "weight": 0.2, "value": 70, "treatsConditions": ["Infection", "Illness"] }
+    ]
+  },
+  {
+    "id": "wooden_spear",
+    "name": "Reinforced Spear",
+    "category": "QuickCraft",
+    "effectSummary": "Basic melee weapon (+14 dmg)",
+    "minCraftingSkill": 1,
+    "requiredMaterials": { "wood": 2, "scrap_metal": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Weapon", "name": "Reinforced Spear", "itemKey": "wooden_spear", "weight": 1.6, "value": 22, "damageBonus": 14, "maxDurability": 40 }
+    ]
+  },
+  {
+    "id": "scrap_machete",
+    "name": "Scrap Machete",
+    "category": "QuickCraft",
+    "effectSummary": "Sharp melee blade (+22 dmg)",
+    "minCraftingSkill": 3,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "scrap_metal": 3, "leather": 1 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Weapon", "name": "Scrap Machete", "itemKey": "scrap_machete", "weight": 1.4, "value": 55, "damageBonus": 22, "maxDurability": 60 }
+    ]
+  },
+  {
+    "id": "forged_steel_sword",
+    "name": "Forged Steel Blade",
+    "category": "QuickCraft",
+    "effectSummary": "Masterwork melee weapon (+30 dmg)",
+    "minCraftingSkill": 4,
+    "requiredStations": ["forge"],
+    "requiredMaterials": { "steel_plate": 1, "leather": 1, "wood": 1 },
+    "requiredWorkTicks": 2,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Weapon", "name": "Forged Steel Blade", "itemKey": "forged_steel_sword", "weight": 2.0, "value": 95, "damageBonus": 30, "maxDurability": 90 }
+    ]
+  },
+  {
+    "id": "scrap_rifle",
+    "name": "Scrap Hunting Rifle",
+    "category": "QuickCraft",
+    "effectSummary": "Powerful firearm (+38 dmg)",
+    "minCraftingSkill": 4,
+    "requiredStations": ["workshop"],
+    "requiredMaterials": { "gun_parts": 1, "wood": 2, "mechanical_parts": 1 },
+    "requiredWorkTicks": 2,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Weapon", "name": "Scrap Hunting Rifle", "itemKey": "scrap_rifle", "weight": 3.5, "value": 140, "damageBonus": 38, "maxDurability": 55 }
+    ]
+  },
+  {
+    "id": "leather_cuirass",
+    "name": "Stitched Leather Armor",
+    "category": "QuickCraft",
+    "effectSummary": "Light armor (+10 defense)",
+    "minCraftingSkill": 1,
+    "requiredMaterials": { "leather": 3, "cloth": 2 },
+    "requiredWorkTicks": 1,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Armor", "name": "Stitched Leather Armor", "itemKey": "leather_cuirass", "weight": 2.2, "value": 30, "defenseBonus": 10, "maxDurability": 45 }
+    ]
+  },
+  {
+    "id": "steel_plate_armor",
+    "name": "Forged Steel Plate Armor",
+    "category": "QuickCraft",
+    "effectSummary": "Heavy armor (+28 defense)",
+    "minCraftingSkill": 4,
+    "requiredStations": ["forge"],
+    "requiredMaterials": { "steel_plate": 2, "leather": 2, "cloth": 2 },
+    "requiredWorkTicks": 2,
+    "components": [
+      { "type": "ItemOutput", "itemType": "Armor", "name": "Forged Steel Plate Armor", "itemKey": "steel_plate_armor", "weight": 6.0, "value": 115, "defenseBonus": 28, "maxDurability": 90 }
+    ]
+  }
+]

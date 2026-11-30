@@ -1,0 +1,58 @@
+[
+  {
+    "id": "rain_collector",
+    "name": "Rainwater Collector",
+    "category": "Structure",
+    "icon": "💧",
+    "effectSummary": "Passive water & +5 satiety per tick at base",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "wood": 3, "scrap_metal": 2, "plastic": 2 },
+    "requiredWorkTicks": 6,
+    "components": [
+      { "type": "HealthAura", "satietyBonus": 5 },
+      { "type": "StatModifier", "stat": "Hygiene", "value": 1 }
+    ]
+  },
+  {
+    "id": "palisade",
+    "name": "Wooden Palisade",
+    "category": "Structure",
+    "icon": "🛡️",
+    "effectSummary": "Adds +40 camp defense against zombie hordes and raiders",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "wood": 8, "scrap_metal": 4 },
+    "requiredWorkTicks": 12,
+    "components": [
+      { "type": "StatModifier", "stat": "Defense", "value": 40 }
+    ]
+  },
+  {
+    "id": "greenhouse",
+    "name": "Greenhouse",
+    "category": "Structure",
+    "icon": "🌱",
+    "effectSummary": "Produces fresh vegetables every 3 ticks on this tile",
+    "minCraftingSkill": 3,
+    "requiredMaterials": { "wood": 6, "glass": 10, "seeds": 3 },
+    "requiredWorkTicks": 15,
+    "staffingRole": "Farmer", "maxWorkers": 2,
+    "components": [
+      { "type": "Producer", "requiredRole": "Farmer", "intervalTicks": 3, "outputItemKey": "fresh_vegetables", "outputName": "Fresh Vegetables", "outputCategory": "Food", "outputCount": 1, "nutritionValue": 25, "maxStorageCap": 15 }
+    ]
+  },
+  {
+    "id": "hydro_plant",
+    "name": "Micro Hydro Power Plant",
+    "category": "Structure",
+    "icon": "⚡",
+    "effectSummary": "Generates +50 electricity, unlocks powered stations",
+    "minCraftingSkill": 4,
+    "requiredBiome": "River",
+    "requiredMaterials": { "scrap_metal": 10, "electric_scrap": 6, "advanced_electric_kit": 1, "turbine_part": 1 },
+    "requiredWorkTicks": 25,
+    "components": [
+      { "type": "PowerGrid", "produces": 50 },
+      { "type": "StationProvider", "stations": ["power_grid"] }
+    ]
+  }
+]

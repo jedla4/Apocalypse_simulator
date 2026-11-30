@@ -1,0 +1,91 @@
+[
+  {
+    "id": "bunk_shelter",
+    "name": "Bunk Shelter",
+    "category": "Structure",
+    "icon": "🛏️",
+    "effectSummary": "+6 beds, +4 comfort, relieves despair at camp",
+    "minCraftingSkill": 1,
+    "requiredMaterials": { "wood": 8, "cloth": 6, "plastic": 2 },
+    "requiredWorkTicks": 10,
+    "components": [
+      { "type": "StatModifier", "stat": "BedCapacity", "value": 6 },
+      { "type": "StatModifier", "stat": "Comfort", "value": 4 },
+      { "type": "HealthAura", "despairRelief": 2 }
+    ]
+  },
+  {
+    "id": "sanitation_latrine",
+    "name": "Sanitation & Compost Pit",
+    "category": "Structure",
+    "icon": "🧼",
+    "effectSummary": "+3 Hygiene, cuts camp disease spread by 30%",
+    "minCraftingSkill": 1,
+    "requiredMaterials": { "wood": 4, "stone": 4, "chemicals": 1 },
+    "requiredWorkTicks": 7,
+    "components": [
+      { "type": "StatModifier", "stat": "Hygiene", "value": 3 },
+      { "type": "HealthAura", "contagionReductionPercent": 30 }
+    ]
+  },
+  {
+    "id": "field_infirmary",
+    "name": "Field Infirmary",
+    "category": "Structure",
+    "icon": "🏥",
+    "effectSummary": "+2 Medical level, +3 beds, faster wound healing & -35% contagion",
+    "minCraftingSkill": 3,
+    "requiredMaterials": { "wood": 6, "cloth": 6, "alcohol": 3, "medical_compound": 1 },
+    "requiredWorkTicks": 16,
+    "staffingRole": "Medic", "maxWorkers": 2,
+    "components": [
+      { "type": "StatModifier", "stat": "MedicalLevel", "value": 2 },
+      { "type": "StatModifier", "stat": "BedCapacity", "value": 3 },
+      { "type": "StationProvider", "stations": ["medical_table"] },
+      { "type": "HealthAura", "healBonus": 3, "contagionReductionPercent": 35 }
+    ]
+  },
+  {
+    "id": "herb_garden",
+    "name": "Medicinal Herb Garden",
+    "category": "Structure",
+    "icon": "🌿",
+    "effectSummary": "Farmers harvest medicinal herbs every 4 ticks",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "wood": 4, "herbs": 4, "seeds": 2 },
+    "requiredWorkTicks": 9,
+    "staffingRole": "Farmer", "maxWorkers": 2,
+    "components": [
+      { "type": "Producer", "requiredRole": "Farmer", "intervalTicks": 4, "outputItemKey": "herbs", "outputName": "Medicinal Herbs", "outputCategory": "Material", "outputCount": 2, "maxStorageCap": 16 }
+    ]
+  },
+  {
+    "id": "smokehouse",
+    "name": "Smokehouse & Preservation Shed",
+    "category": "Structure",
+    "icon": "🍖",
+    "effectSummary": "Farmers produce high-nutrition Smoked Rations every 4 ticks",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "stone": 6, "wood": 5, "scrap_metal": 2 },
+    "requiredWorkTicks": 11,
+    "staffingRole": "Farmer", "maxWorkers": 2,
+    "components": [
+      { "type": "Producer", "requiredRole": "Farmer", "intervalTicks": 4, "outputItemKey": "smoked_rations", "outputName": "Smoked Rations", "outputCategory": "Food", "outputCount": 1, "nutritionValue": 40, "maxStorageCap": 20 },
+      { "type": "StatModifier", "stat": "Comfort", "value": 2 }
+    ]
+  },
+  {
+    "id": "common_hall",
+    "name": "Common Hall & Library",
+    "category": "Structure",
+    "icon": "🔥",
+    "effectSummary": "Boosts morale (+8 Comfort, -4 despair per tick at base)",
+    "minCraftingSkill": 2,
+    "requiredMaterials": { "wood": 10, "cloth": 4, "glass": 4 },
+    "requiredWorkTicks": 14,
+    "components": [
+      { "type": "StatModifier", "stat": "Comfort", "value": 8 },
+      { "type": "HealthAura", "despairRelief": 4 }
+    ]
+  }
+]
