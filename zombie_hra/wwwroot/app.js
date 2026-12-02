@@ -89,11 +89,17 @@ function drawCamps(camps) {
         const px = (c.x + 1) * chunkSize - 3;
         const py = c.y * chunkSize + 2;
 
-        const icons = (c.structureIcons && c.structureIcons.length > 0)
-            ? c.structureIcons.join('')
-            : '🏕️';
-
-        ctx.fillText(icons, px, py);
+        ctx.save();
+        if (c.isAbandoned) {
+            ctx.globalAlpha = 0.55;
+            ctx.fillText('🏚️', px, py);
+        } else {
+            const icons = (c.structureIcons && c.structureIcons.length > 0)
+                ? c.structureIcons.join('')
+                : '🏕️';
+            ctx.fillText(icons, px, py);
+        }
+        ctx.restore();
     });
 }
 
@@ -264,8 +270,14 @@ function updateUI(parties, camps) {
                         if (!s.isPowered && s.isStaffed && s.integrity > 0) {
                             statusParts.push(`<span class="power-missing" title="Nedostatek elektřiny">🔌 bez proudu</span>`);
                         }
-                        if (s.hasFuel === false && s.integrity > 0) {
-                            statusParts.push(`<span class="power-missing" title="Došlo palivo">⛽ bez paliva</span>`);
+                        if (s.fuelMaxTicks > 0 && s.integrity > 0) {
+                            if (!s.hasFuel) {
+                                statusParts.push(`<span class="power-missing" title="Došlo palivo">⛽ bez paliva</span>`);
+                            } else {
+                                const pct = Math.round((s.fuelTicks / s.fuelMaxTicks) * 100);
+                                const fuelClass = pct <= 25 ? 'power-missing' : 'staff-ok';
+                                statusParts.push(`<span class="${fuelClass}" title="Stav nádrže (${s.fuelTicks}/${s.fuelMaxTicks} tahů)">⛽ ${pct}%</span>`);
+                            }
                         }
 
                         return `
@@ -371,7 +383,7 @@ function updateUI(parties, camps) {
                     ${skillsHtml}
                     ${conditionsHtml}
                     ${healthLine}<br>
-                    ⚔️ ${e.weapon} | 🛡️ ${e.armor} | 🎒 ${e.carryWeight}/${e.maxCarryWeight} kg<br>
+                        ⚔️ ${e.weapon} | 🛡️ ${e.armor} | 🎒 ${e.backpack} (${e.carryWeight}/${e.maxCarryWeight} kg)<br>
                     <em>Stav: ${e.state}</em>
 
                     <div id="details-${e.id}" class="entity-details">

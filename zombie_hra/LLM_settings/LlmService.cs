@@ -275,7 +275,8 @@ public static class LlmService
             foreach (var bp in availableBlueprints)
             {
                 string cost = string.Join(", ", bp.RequiredMaterials.Select(kv => $"{kv.Value} {kv.Key}"));
-                sb.AppendLine($"- {bp.Id}: {bp.Name} (Cost: {cost} | Effect: {bp.EffectSummary})");
+                string upgradeNote = !string.IsNullOrEmpty(bp.ReplacesStructureId) ? $" | Upgrades: {bp.ReplacesStructureId}" : "";
+                sb.AppendLine($"- {bp.Id}: {bp.Name} (Cost: {cost}{upgradeNote} | Effect: {bp.EffectSummary})");
             }
         }
         else

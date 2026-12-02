@@ -51,6 +51,7 @@
     "requiredStations": ["workshop"],
     "requiredMaterials": { "stone": 10, "cement": 3, "steel_plate": 2 },
     "requiredWorkTicks": 20,
+    "replacesStructureId": "palisade",
     "components": [
       { "type": "StatModifier", "stat": "Defense", "value": 75 }
     ]
@@ -65,7 +66,9 @@
     "requiredStations": ["workshop"],
     "requiredMaterials": { "wood": 8, "steel_plate": 2, "electric_scrap": 4, "advanced_electric_kit": 1 },
     "requiredWorkTicks": 18,
-    "staffingRole": "Guard", "maxWorkers": 2,
+    "staffingRole": "Guard",
+    "maxWorkers": 2,
+    "replacesStructureId": "wooden_watchtower",
     "components": [
       { "type": "PowerGrid", "consumes": 15 },
       { "type": "StatModifier", "stat": "Defense", "value": 60 },
@@ -82,6 +85,7 @@
     "requiredStations": ["workshop"],
     "requiredMaterials": { "scrap_metal": 12, "electric_scrap": 8, "battery_pack": 1, "advanced_electric_kit": 1 },
     "requiredWorkTicks": 22,
+    "replacesStructureId": "barbed_wire_perimeter",
     "components": [
       { "type": "PowerGrid", "consumes": 20 },
       { "type": "StatModifier", "stat": "Defense", "value": 85 },

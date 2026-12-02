@@ -202,6 +202,7 @@ namespace zombie_hra
 
             TryQuickCraft(currentChunk, globalTick);
 
+
             // 7. Práce se staveništěm a domácím skladem
             if (CurrentProject != null && currentChunk != null &&
                 CurrentChunkX == CurrentProject.TargetChunkX && CurrentChunkY == CurrentProject.TargetChunkY)
@@ -250,16 +251,7 @@ namespace zombie_hra
                     wantedKey = missing.OrderByDescending(kv => kv.Value).First().Key;
             }
 
-            if (wantedKey == null)
-            {
-                var unfueled = homeCamp.Structures.FirstOrDefault(s => !s.HasFuel && s.Integrity > 0);
-                if (unfueled != null)
-                {
-                    wantedKey = BlueprintDatabase.Get(unfueled.BlueprintId)?
-                        .Components.OfType<PowerGridComponent>()
-                        .FirstOrDefault(p => !string.IsNullOrEmpty(p.FuelItemKey))?.FuelItemKey;
-                }
-            }
+            wantedKey ??= homeCamp.GetLowFuelItemKey();
 
             int foodReserve = alive.Count * 2;
             bool needsFood = homeCamp.Storage.Count(i => i.Category == ItemCategory.Food) < foodReserve;
@@ -384,6 +376,8 @@ namespace zombie_hra
 
         public Party? TrySpawnRaiders(WorldMap map, List<Party> allParties, int currentTick)
         {
+            const int raidCooldownTicks = 30;
+
             if (!IsSettled || IsExpedition || !IsAtHome) return null;
 
             var alive = Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
@@ -402,7 +396,8 @@ namespace zombie_hra
             var homeCamp = map.GetChunk(CurrentChunkX, CurrentChunkY)?.Camp;
             if (homeCamp == null) return null;
 
-            // Vybereme nejbližší cizí tábor s kořistí
+            if (currentTick - homeCamp.LastRaidTick < raidCooldownTicks) return null;
+
             Camp? targetCamp = null;
             int bestDist = int.MaxValue;
 
@@ -424,7 +419,6 @@ namespace zombie_hra
 
             if (targetCamp == null) return null;
 
-            // Vezmeme 2–3 nejsilnější bojovníky (ale alespoň 2 lidi necháme hlídat doma)
             int raidSize = Math.Min(3, Math.Max(2, alive.Count / 2));
             if (alive.Count - raidSize < 2) raidSize = alive.Count - 2;
             if (raidSize < 1) return null;
@@ -446,6 +440,8 @@ namespace zombie_hra
                     homeCamp.Storage.Remove(ration);
                 }
             }
+
+            homeCamp.LastRaidTick = currentTick;
 
             var raidParty = new Party(raiders[0])
             {
@@ -472,142 +468,26 @@ namespace zombie_hra
             return raidParty;
         }
 
-        // --- SPRÁVA ČLENŮ A TÁBORA ---
-
-        public void AddMember(NpcEntity member)
-        {
-            Members.Add(member);
-            UpdatePartyStructure();
-        }
-
-        public void RemoveMember(NpcEntity member)
-        {
-            Members.Remove(member);
-            UpdatePartyStructure();
-        }
-
-        public Camp? SettleHere(WorldMap map, int currentTick)
-        {
-            var chunk = map.GetChunk(CurrentChunkX, CurrentChunkY);
-            if (chunk == null || chunk.Type == ChunkType.Water) return null;
-
-            var leader = Members.FirstOrDefault(m => m.CurrentState != EntityState.Dead);
-            string campName = leader != null ? $"{leader.Name}'s Camp" : $"Camp [{CurrentChunkX},{CurrentChunkY}]";
-
-            if (chunk.Camp == null)
-            {
-                chunk.Camp = new Camp(campName, CurrentChunkX, CurrentChunkY, Id, currentTick);
-                SimulationLog.Add("CAMP", $"{campName} was established at [{CurrentChunkX}, {CurrentChunkY}].");
-            }
-
-            HomeChunkX = CurrentChunkX;
-            HomeChunkY = CurrentChunkY;
-            HomeCampId = chunk.Camp.Id;
-            return chunk.Camp;
-        }
-
-        public Party? TrySpawnExpedition(WorldMap map, List<Party> allParties, int currentTick)
-        {
-            if (!IsSettled || IsExpedition || !IsAtHome) return null;
-
-            if (allParties.Any(p => p.ParentPartyId == Id && p.Members.Any(m => m.CurrentState != EntityState.Dead)))
-                return null;
-
-            var alive = Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
-            if (alive.Count < 3) return null;
-
-            var homeChunk = map.GetChunk(CurrentChunkX, CurrentChunkY);
-            if (homeChunk?.Camp == null) return null;
-
-            string? targetMaterial = null;
-            if (CurrentProject != null)
-            {
-                var bp = BlueprintDatabase.Get(CurrentProject.BlueprintId);
-                var missing = bp != null ? CurrentProject.GetMissingMaterials(bp) : null;
-                if (missing != null && missing.Count > 0)
-                    targetMaterial = missing.OrderByDescending(kv => kv.Value).First().Key;
-            }
-            // Pokud projekt nic nepotřebuje, zkontrolujeme, jestli některému generátoru nedošlo palivo
-            if (targetMaterial == null)
-            {
-                var unfueled = homeChunk.Camp.Structures.FirstOrDefault(s => !s.HasFuel && s.Integrity > 0);
-                if (unfueled != null)
-                {
-                    targetMaterial = BlueprintDatabase.Get(unfueled.BlueprintId)?
-                        .Components.OfType<PowerGridComponent>()
-                        .FirstOrDefault(p => !string.IsNullOrEmpty(p.FuelItemKey))?.FuelItemKey;
-                }
-            }
-
-            int campFood = homeChunk.Camp.Storage.Count(i => i.Category == ItemCategory.Food);
-            if (targetMaterial == null && campFood >= alive.Count * 2)
-                return null;
-
-            InteractWithHomeStorage(homeChunk);
-
-            var camp = homeChunk.Camp;
-            var scouts = camp.GetMembersByRole(this, CampRole.Looter)
-                .Where(m => m.CanGoOnExpedition)
-                .ToList();
-
-            if (scouts.Count == 0 || alive.Count - scouts.Count < 1) return null;
-
-            foreach (var scout in scouts)
-            {
-                while (scout.Inventory.Count(i => i.Category == ItemCategory.Food) < 2)
-                {
-                    var ration = homeChunk.Camp.Storage
-                        .OfType<FoodItem>()
-                        .Where(f => !f.IsSpoiled)
-                        .OrderByDescending(f => f.ExpirationTime)
-                        .FirstOrDefault();
-
-                    if (ration == null || !scout.TryAddItem(ration)) break;
-                    homeChunk.Camp.Storage.Remove(ration);
-                }
-            }
-            var expedition = new Party(scouts[0])
-            {
-                CurrentChunkX = CurrentChunkX,
-                CurrentChunkY = CurrentChunkY,
-                HomeChunkX = HomeChunkX,
-                HomeChunkY = HomeChunkY,
-                HomeCampId = HomeCampId,
-                ParentPartyId = Id,
-                KnownBlueprints = new HashSet<string>(KnownBlueprints)
-            };
-            expedition.SetBehavior(new ExpeditionBehavior());
-
-            Members.Remove(scouts[0]);
-            for (int i = 1; i < scouts.Count; i++)
-            {
-                Members.Remove(scouts[i]);
-                expedition.Members.Add(scouts[i]);
-            }
-
-            expedition.UpdatePartyStructure();
-
-            expedition.ShortTermGoal = targetMaterial != null
-                ? new ShortTermGoal
-                {
-                    Type = ShortTermGoalType.GatherMaterial,
-                    TargetItemKey = targetMaterial,
-                    DisplayText = $"Expedition: Gathering {targetMaterial}"
-                }
-                : new ShortTermGoal
-                {
-                    Type = ShortTermGoalType.Explore,
-                    DisplayText = "Expedition: Scavenging supplies"
-                };
-
-            string names = string.Join(", ", scouts.Select(s => s.Name));
-            SimulationLog.Add("CAMP", $"{homeChunk.Camp.Name} sent an expedition ({names}) to gather {(targetMaterial ?? "supplies")}.");
-            return expedition;
-        }
-
         public void AbsorbExpedition(Party expedition, MapChunk homeChunk, int currentTick)
         {
             var returning = expedition.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
+
+            if (homeChunk.Camp != null)
+            {
+                if (expedition.IsCaravan) homeChunk.Camp.LastCaravanTick = currentTick;
+                else if (expedition.IsRaider) homeChunk.Camp.LastRaidTick = currentTick;
+                else homeChunk.Camp.LastScoutExpeditionTick = currentTick;
+            }
+
+            int beforeBpCount = KnownBlueprints.Count;
+            foreach (var bpId in expedition.KnownBlueprints)
+                KnownBlueprints.Add(bpId);
+
+            if (KnownBlueprints.Count > beforeBpCount && CurrentProject == null)
+                LongTermGoal.ExpiresAtTick = currentTick;
+
+            if (expedition.IsRaider && homeChunk.Camp != null)
+                homeChunk.Camp.LastRaidTick = currentTick;
 
             foreach (var bpId in expedition.KnownBlueprints)
                 KnownBlueprints.Add(bpId);
@@ -629,7 +509,253 @@ namespace zombie_hra
             InteractWithHomeStorage(homeChunk);
             UpdatePartyStructure();
 
-            SimulationLog.Add("CAMP", $"Expedition ({returning.Count} member(s)) returned safely to [{CurrentChunkX}, {CurrentChunkY}].");
+            SimulationLog.Add("CAMP", $"Expedition ({returning.Count} member(s)) returned safely to [{CurrentChunkX}, {CurrentChunkY}].", currentTick);
+        }
+
+        // --- SPRÁVA ČLENŮ A TÁBORA ---
+
+        public void AddMember(NpcEntity member)
+        {
+            Members.Add(member);
+            UpdatePartyStructure();
+        }
+
+        public void RemoveMember(NpcEntity member)
+        {
+            Members.Remove(member);
+            UpdatePartyStructure();
+        }
+
+        public Camp? SettleHere(WorldMap map, int currentTick)
+        {
+            var chunk = map.GetChunk(CurrentChunkX, CurrentChunkY);
+            if (chunk == null || chunk.Type == ChunkType.Water) return null;
+
+            // Pokud na políčku už stojí cizí aktivní tábor, nemůžeme se tu usadit
+            if (chunk.Camp != null && chunk.Camp.Id != HomeCampId)
+            {
+                if (chunk.Camp.IsAbandoned)
+                {
+                    chunk.Camp.ClaimBy(this, currentTick);
+                    return chunk.Camp;
+                }
+                return null;
+            }
+
+            var leader = Members.FirstOrDefault(m => m.CurrentState != EntityState.Dead);
+            string campName = leader != null ? $"{leader.Name}'s Camp" : $"Camp [{CurrentChunkX},{CurrentChunkY}]";
+
+            if (chunk.Camp == null)
+            {
+                chunk.Camp = new Camp(campName, CurrentChunkX, CurrentChunkY, Id, currentTick);
+                SimulationLog.Add("CAMP", $"{campName} was established at [{CurrentChunkX}, {CurrentChunkY}].", currentTick);
+            }
+
+            HomeChunkX = CurrentChunkX;
+            HomeChunkY = CurrentChunkY;
+            HomeCampId = chunk.Camp.Id;
+            return chunk.Camp;
+        }
+        public void HandleAbandonedCampInteraction(MapChunk chunk, int currentTick)
+        {
+            var camp = chunk.Camp;
+            if (camp == null || !camp.IsAbandoned) return;
+
+            var alive = Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
+            if (alive.Count == 0) return;
+
+            // 1. Neusazení kočovníci (hlavní skupina, ne výprava) tábor rovnou převezmou
+            if (!IsSettled && !IsExpedition)
+            {
+                camp.ClaimBy(this, currentTick);
+                foreach (var m in alive)
+                {
+                    m.Stats.Despair = Math.Max(0, m.Stats.Despair - 15);
+                    m.AddMemory(currentTick, "CAMP", $"We moved into an abandoned camp at [{camp.ChunkX}, {camp.ChunkY}].");
+                }
+                InteractWithHomeStorage(chunk);
+                return;
+            }
+
+            // 2. Výprava nebo cizí usazená skupina vyrabuje opuštěný sklad
+            if (camp.Storage.Count == 0) return;
+
+            int looted = 0;
+            for (int i = camp.Storage.Count - 1; i >= 0 && looted < 5; i--)
+            {
+                var item = camp.Storage[i];
+                var carrier = alive.OrderByDescending(m => m.RemainingCarryWeight).FirstOrDefault(m => m.TryAddItem(item));
+                if (carrier != null)
+                {
+                    camp.Storage.RemoveAt(i);
+                    looted++;
+                }
+            }
+
+            if (looted > 0)
+            {
+                SimulationLog.Add("CAMP", $"{alive.First().Name}'s party salvaged {looted} item(s) from abandoned {camp.Name}.", currentTick);
+            }
+        }
+
+        public Party? TrySpawnExpedition(WorldMap map, List<Party> allParties, int currentTick)
+        {
+            const int scoutCooldownTicks = 25;
+
+            if (!IsSettled || IsExpedition || !IsAtHome) return null;
+
+            if (allParties.Any(p => p.ParentPartyId == Id && p.Members.Any(m => m.CurrentState != EntityState.Dead)))
+                return null;
+
+            var alive = Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
+            if (alive.Count < 3) return null;
+
+            var homeChunk = map.GetChunk(CurrentChunkX, CurrentChunkY);
+            if (homeChunk?.Camp == null) return null;
+
+            var camp = homeChunk.Camp;
+            string? targetMaterial = null;
+
+            // 1. Nízká rezerva paliva pro generátor má přednost před stavbou
+            targetMaterial = camp.GetLowFuelItemKey();
+            if (targetMaterial == null && CurrentProject != null)
+            {
+                var bp = BlueprintDatabase.Get(CurrentProject.BlueprintId);
+                var missing = bp != null ? CurrentProject.GetMissingMaterials(bp) : null;
+                if (missing != null && missing.Count > 0)
+                    targetMaterial = missing.OrderByDescending(kv => kv.Value).First().Key;
+            }
+            targetMaterial ??= camp.GetMissingProducerInputKey();
+
+            // 3. Chybějící vstupní surovina pro produkční budovy (např. dřevo pro udírnu)
+            targetMaterial ??= camp.GetMissingProducerInputKey();
+
+            // 4. Nedostatek jídla ve skladu
+            int campFood = camp.Storage.Count(i => i.Category == ItemCategory.Food);
+            bool lowFood = campFood < alive.Count * 2;
+
+            // 5. Mírové průzkumné výpravy (jen u větších táborů 5+ lidí a po cooldownu)
+            bool seekingBlueprints = false;
+            bool isPeacetimeScout = false;
+            string missionLabel = targetMaterial ?? "supplies";
+
+            if (targetMaterial == null && !lowFood)
+            {
+                if (alive.Count < 5 || currentTick - camp.LastScoutExpeditionTick < scoutCooldownTicks)
+                    return null;
+
+                bool hasUnknownBlueprints = BlueprintDatabase.GetAll()
+                    .Any(bp => bp.Category != BlueprintCategory.Component && !KnownBlueprints.Contains(bp.Id));
+
+                int medCount = camp.Storage.Count(i => i.Category == ItemCategory.Medical);
+                bool needsGearOrMeds = medCount < 3 || alive.Any(m =>
+                    m.Role != PartyRole.Slave &&
+                    ((m.EquippedWeapon?.DamageBonus ?? 0) < 15 || m.EquippedArmor == null || m.EquippedBackpack == null));
+
+                if (hasUnknownBlueprints)
+                {
+                    seekingBlueprints = true;
+                    isPeacetimeScout = true;
+                    missionLabel = "unknown blueprints";
+                }
+                else if (needsGearOrMeds)
+                {
+                    isPeacetimeScout = true;
+                    missionLabel = "medical supplies & gear";
+                }
+                else
+                {
+                    return null;
+                }
+            }
+
+            InteractWithHomeStorage(homeChunk);
+
+            List<NpcEntity> scouts;
+            if (isPeacetimeScout)
+            {
+                // Mírová výprava nedrží lidi zbytečně v roli Looter -> vybere 1–2 nejlepší průzkumníky, doma nechá min. 3 lidi
+                int scoutCount = alive.Count >= 7 ? 2 : 1;
+                scouts = alive
+                    .Where(m => m.CanGoOnExpedition && m.Role != PartyRole.Slave)
+                    .OrderByDescending(m => m.Skills.Scavenging * 3 + m.Skills.Combat)
+                    .Take(scoutCount)
+                    .ToList();
+
+                if (scouts.Count == 0 || alive.Count - scouts.Count < 3) return null;
+                camp.LastScoutExpeditionTick = currentTick;
+            }
+            else
+            {
+                scouts = camp.GetMembersByRole(this, CampRole.Looter)
+                    .Where(m => m.CanGoOnExpedition)
+                    .ToList();
+
+                if (scouts.Count == 0)
+                {
+                    camp.ReassignRoles(this, allParties);
+                    scouts = camp.GetMembersByRole(this, CampRole.Looter)
+                        .Where(m => m.CanGoOnExpedition)
+                        .ToList();
+                }
+
+                if (scouts.Count == 0 || alive.Count - scouts.Count < 1) return null;
+            }
+
+            foreach (var scout in scouts)
+            {
+                while (scout.Inventory.Count(i => i.Category == ItemCategory.Food) < 2)
+                {
+                    var ration = camp.Storage
+                        .OfType<FoodItem>()
+                        .Where(f => !f.IsSpoiled)
+                        .OrderByDescending(f => f.ExpirationTime)
+                        .FirstOrDefault();
+
+                    if (ration == null || !scout.TryAddItem(ration)) break;
+                    camp.Storage.Remove(ration);
+                }
+            }
+
+            var expedition = new Party(scouts[0])
+            {
+                CurrentChunkX = CurrentChunkX,
+                CurrentChunkY = CurrentChunkY,
+                HomeChunkX = HomeChunkX,
+                HomeChunkY = HomeChunkY,
+                HomeCampId = HomeCampId,
+                ParentPartyId = Id,
+                KnownBlueprints = new HashSet<string>(KnownBlueprints)
+            };
+            expedition.SetBehavior(new ExpeditionBehavior(currentTick, seekingBlueprints, KnownBlueprints.Count));
+
+            Members.Remove(scouts[0]);
+            for (int i = 1; i < scouts.Count; i++)
+            {
+                Members.Remove(scouts[i]);
+                expedition.Members.Add(scouts[i]);
+            }
+
+            expedition.UpdatePartyStructure();
+
+            expedition.ShortTermGoal = targetMaterial != null
+                ? new ShortTermGoal
+                {
+                    Type = ShortTermGoalType.GatherMaterial,
+                    TargetItemKey = targetMaterial,
+                    DisplayText = $"Expedition: Gathering {targetMaterial}"
+                }
+                : new ShortTermGoal
+                {
+                    Type = ShortTermGoalType.Explore,
+                    DisplayText = seekingBlueprints
+                        ? "Expedition: Searching cities for blueprints"
+                        : $"Expedition: Scavenging {missionLabel}"
+                };
+
+            string names = string.Join(", ", scouts.Select(s => s.Name));
+            SimulationLog.Add("CAMP", $"{camp.Name} sent an expedition ({names}) to search for {missionLabel}.", currentTick);
+            return expedition;
         }
 
         public void InteractWithHomeStorage(MapChunk? homeChunk)
@@ -640,6 +766,21 @@ namespace zombie_hra
 
             foreach (var m in alive)
             {
+                // Pokud je ve skladu lepší batoh, než má postava na zádech, vezme si ho
+                var bestStoredPack = homeChunk.Camp.Storage
+                    .OfType<BackpackItem>()
+                    .Where(b => !b.IsBroken)
+                    .OrderByDescending(b => b.CarryCapacityBonus)
+                    .FirstOrDefault();
+
+                if (bestStoredPack != null &&
+                    (m.EquippedBackpack == null || m.EquippedBackpack.IsBroken || bestStoredPack.CarryCapacityBonus > m.EquippedBackpack.CarryCapacityBonus))
+                {
+                    homeChunk.Camp.Storage.Remove(bestStoredPack);
+                    m.Inventory.Add(bestStoredPack);
+                    m.EvaluateAndEquipBestGear();
+                }
+
                 int keptFood = 0;
                 int keptMed = 0;
 
@@ -651,6 +792,7 @@ namespace zombie_hra
                         item.Category == ItemCategory.Material ||
                         item.Category == ItemCategory.Weapon ||
                         item.Category == ItemCategory.Armor ||
+                        item is BackpackItem ||
                         (item.Category == ItemCategory.Food && ++keptFood > 2) ||
                         (item.Category == ItemCategory.Medical && ++keptMed > 1);
 
@@ -660,14 +802,20 @@ namespace zombie_hra
                         m.Inventory.RemoveAt(i);
                     }
                 }
+            }
 
-                if (m.Stats.Satiety < 60 && !m.Inventory.Any(i => i.Category == ItemCategory.Food))
+            // Jídlo ze skladu nejdřív rozdělíme nejhladovějším členům
+            foreach (var m in alive.OrderBy(x => x.Stats.Satiety))
+            {
+                if (m.Stats.Satiety <= SimulationConfig.AutoEatSatietyThreshold &&
+                    !m.Inventory.Any(i => i.Category == ItemCategory.Food))
                 {
                     var food = homeChunk.Camp.Storage
                         .OfType<FoodItem>()
                         .Where(f => !f.IsSpoiled)
                         .OrderBy(f => f.ExpirationTime)
                         .FirstOrDefault();
+
                     if (food != null && m.TryAddItem(food))
                     {
                         homeChunk.Camp.Storage.Remove(food);
@@ -937,7 +1085,21 @@ namespace zombie_hra
             if (project.IsCompleted(bp))
             {
                 var leader = alive.First();
-                SimulationLog.Add("PROJECT", $"{leader.Name}'s party COMPLETED {bp.Name} at [{project.TargetChunkX}, {project.TargetChunkY}]!");
+                bool wasUpgrade = bp.Category == BlueprintCategory.Structure
+                    && !string.IsNullOrEmpty(bp.ReplacesStructureId)
+                    && targetChunk.Camp != null
+                    && targetChunk.Camp.HasStructure(bp.ReplacesStructureId);
+
+                string oldName = wasUpgrade
+                    ? (BlueprintDatabase.Get(bp.ReplacesStructureId!)?.Name ?? bp.ReplacesStructureId!)
+                    : "";
+
+                string logMsg = wasUpgrade
+                    ? $"{leader.Name}'s party UPGRADED {oldName} to {bp.Name} at [{project.TargetChunkX}, {project.TargetChunkY}]!"
+                    : $"{leader.Name}'s party COMPLETED {bp.Name} at [{project.TargetChunkX}, {project.TargetChunkY}]!";
+
+                SimulationLog.Add("PROJECT", logMsg, currentTick);
+                // ... zbytek metody zůstane stejný (AddStructure starou budovu automaticky vymaže)
 
                 foreach (var m in alive)
                 {
@@ -1136,7 +1298,11 @@ namespace zombie_hra
                 if (betterWeapon != null)
                 {
                     var o = betterWeapon.Output!;
-                    var wpn = new WeaponItem(o.Name, o.Value, o.DamageBonus, o.MaxDurability);
+                    var wpn = new WeaponItem(o.Name, o.Value, o.DamageBonus, o.MaxDurability)
+                    {
+                        Weight = o.Weight,
+                        ItemKey = string.IsNullOrWhiteSpace(o.ItemKey) ? o.Name.ToLowerInvariant().Replace(" ", "_") : o.ItemKey
+                    };
                     weakestArmed.Inventory.Add(wpn);
                     weakestArmed.EvaluateAndEquipBestGear();
                     SimulationLog.Add("CRAFT", $"{crafter.Name} crafted {o.Name} (+{o.DamageBonus} dmg) for {weakestArmed.Name}.", globalTick);
@@ -1165,7 +1331,11 @@ namespace zombie_hra
                 if (betterArmor != null)
                 {
                     var o = betterArmor.Output!;
-                    var arm = new ArmorItem(o.Name, o.Value, o.DefenseBonus, o.MaxDurability);
+                    var arm = new ArmorItem(o.Name, o.Value, o.DefenseBonus, o.MaxDurability)
+                    {
+                        Weight = o.Weight,
+                        ItemKey = string.IsNullOrWhiteSpace(o.ItemKey) ? o.Name.ToLowerInvariant().Replace(" ", "_") : o.ItemKey
+                    };
                     weakestArmored.Inventory.Add(arm);
                     weakestArmored.EvaluateAndEquipBestGear();
                     SimulationLog.Add("CRAFT", $"{crafter.Name} forged {o.Name} (+{o.DefenseBonus} def) for {weakestArmored.Name}.", globalTick);
@@ -1173,6 +1343,34 @@ namespace zombie_hra
                 }
             }
 
+            // 3b. PRIORITA: BATOH PRO ČLENA S NEJMENŠÍ NOSNOSTÍ
+            var backpackRecipes = quickBlueprints
+                .Where(x => string.Equals(x.Output!.ItemType, "Backpack", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(x => x.Output!.CarryCapacityBonus)
+                .ToList();
+
+            var leastPacked = alive
+                .Where(m => m.Role != PartyRole.Slave)
+                .OrderBy(m => m.EquippedBackpack?.CarryCapacityBonus ?? 0)
+                .FirstOrDefault();
+
+            if (leastPacked != null && backpackRecipes.Count > 0)
+            {
+                double currentBonus = leastPacked.EquippedBackpack?.CarryCapacityBonus ?? 0;
+                var betterPack = backpackRecipes
+                    .Where(x => x.Output!.CarryCapacityBonus > currentBonus)
+                    .FirstOrDefault(x => TryExecuteQuickCraft(x.Blueprint, crafter, storageChunk));
+
+                if (betterPack != null)
+                {
+                    var o = betterPack.Output!;
+                    var pack = new BackpackItem(o.Name, o.Value, o.CarryCapacityBonus, o.MaxDurability, o.Weight, o.ItemKey);
+                    leastPacked.Inventory.Add(pack);
+                    leastPacked.EvaluateAndEquipBestGear();
+                    SimulationLog.Add("CRAFT", $"{crafter.Name} crafted {o.Name} (+{o.CarryCapacityBonus} kg) for {leastPacked.Name}.", globalTick);
+                    return;
+                }
+            }
             // 4. PRIORITA: PRECIZNÍ NÁŘADÍ (1 ks pro skupinu)
             bool hasToolkit = alive.Any(m => m.Inventory.Any(i => i.ItemKey == "precision_toolkit"))
                            || (camp?.Storage.Any(i => i.ItemKey == "precision_toolkit") ?? false);

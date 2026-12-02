@@ -105,17 +105,27 @@ namespace zombie_hra
             leader.Die("Executed during mutiny", TriggeredAtTick);
 
             var newStrongest = rebels.OrderByDescending(r => r.GetCombatPower()).First();
-
             if (leader.EquippedWeapon != null)
             {
                 newStrongest.TryAddItem(leader.EquippedWeapon);
                 leader.EquippedWeapon = null;
+            }
+            if (leader.EquippedArmor != null)
+            {
+                newStrongest.TryAddItem(leader.EquippedArmor);
+                leader.EquippedArmor = null;
+            }
+            if (leader.EquippedBackpack != null)
+            {
+                newStrongest.TryAddItem(leader.EquippedBackpack);
+                leader.EquippedBackpack = null;
             }
             foreach (var item in leader.Inventory.ToList())
             {
                 newStrongest.TryAddItem(item);
             }
             leader.Inventory.Clear();
+            newStrongest.EvaluateAndEquipBestGear();
 
             foreach (var r in rebels)
             {

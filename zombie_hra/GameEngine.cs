@@ -59,174 +59,233 @@ namespace zombie_hra
             GlobalTick++;
             SimulationLog.CurrentTick = GlobalTick;
 
-            // 1. Pohyb a lokální akce všech existujících skupin
+            // 1. Fyzika a biologie: pohyb, osobní metabolismus, zdraví, lokální akce
             foreach (var party in Parties.ToList())
             {
-
                 party.UpdateShortTermGoal(GlobalTick, Parties, Map);
                 party.ProcessTick(Map, GlobalTick);
                 party.ApplyPartySkillEffects(GlobalTick);
-
-                if (party.IsAtHome)
-                {
-                    var homeChunk = Map.Chunks[party.CurrentChunkX, party.CurrentChunkY];
-                }
             }
 
-
-            // 2. Detekce vzpour v autokraciích
+            // 2. Události na mapě (vymřelé skupiny, vzpoury, příjezdy, opuštěné tábory, setkání, hordy)
+            DetectWipedOutParties();
             DetectMutinies();
-
-            ProcessSpecialDetachmentArrivals();
-
-            // 3. Detekce setkání dvou skupin na stejném chunku
+            DetectSpecialDetachmentArrivals();
+            DetectAbandonedCampEntries();
             DetectEncounters();
-
-            // 3b. Detekce útoků zombíků na tábory
             DetectZombieHordes();
 
-            // 4. Vykonání všech naplánovaných událostí (včetně async LLM volání)
-            while (EventQueue.Count > 0)
+            await DrainEventQueueAsync();
+
+            // Úklid skupin, které případně vymřely během bojů/hord/vzpour
+            DetectWipedOutParties();
+            await DrainEventQueueAsync();
+
+            // 3. Spojité procesy v táborech + emise logistických eventů (elektřina, role, zásoby, příležitosti)
+            ProcessCamps();
+            await DrainEventQueueAsync();
+
+            // 4. Návraty výprav/karavan/nájezdníků (při sloučení rovnou vyvolají přepočet rolí)
+            DetectDetachmentReturns();
+            await DrainEventQueueAsync();
+
+            // 5. Dlouhodobé strategické cíle (při startu projektu rovnou vyvolají přepočet rolí a logistiku)
+            DetectLongTermGoalDecisions();
+            await DrainEventQueueAsync();
+        }
+
+        private void DetectWipedOutParties()
+        {
+            foreach (var party in Parties.ToList())
             {
-                var ev = EventQueue.Dequeue();
-                await ev.ExecuteAsync(this);
+                if (party.Members.All(m => m.CurrentState == EntityState.Dead))
+                {
+                    EnqueueIfMissing(
+                        new PartyWipedOutEvent(GlobalTick, party),
+                        e => e.WipedParty == party);
+                }
             }
-            // 1. Pohyb, taktický cíl a lokální akce všech skupin
+        }
 
-
-            // 1b. Táborové role, obsluha budov, infrastruktura, opravy, produkce a šíření nákazy
+        private void ProcessCamps()
+        {
             for (int x = 0; x < WorldMap.MAP_SIZE; x++)
             {
                 for (int y = 0; y < WorldMap.MAP_SIZE; y++)
                 {
                     var chunk = Map.Chunks[x, y];
-                    if (chunk.Camp == null) continue;
+                    var camp = chunk.Camp;
+                    if (camp == null) continue;
 
-                    var owner = Parties.FirstOrDefault(p => p.Id == chunk.Camp.OwnerPartyId);
-                    if (owner != null && owner.IsAtHome)
+                    var owner = Parties.FirstOrDefault(p =>
+                        p.Id == camp.OwnerPartyId &&
+                        p.Members.Any(m => m.CurrentState != EntityState.Dead));
+
+                    // Pojistka pro tábory, jejichž majitel zmizel jinou cestou (např. zotročením celé posádky)
+                    if (owner == null && !camp.IsAbandoned)
                     {
-                        if (GlobalTick % 5 == 0 || owner.Members.Any(m => m.CurrentState != EntityState.Dead && chunk.Camp.GetRole(m.Id) == CampRole.Unassigned))
+                        EnqueueIfMissing(
+                            new PartyWipedOutEvent(GlobalTick, null, camp),
+                            e => e.OrphanedCamp?.Id == camp.Id);
+                        continue;
+                    }
+
+                    if (camp.IsAbandoned)
+                    {
+                        camp.ProcessFoodSpoilage(GlobalTick);
+                        camp.ProcessAbandonedDecay(GlobalTick);
+
+                        if (camp.Structures.Count == 0 && camp.Storage.Count == 0)
+                            chunk.Camp = null;
+
+                        continue;
+                    }
+
+                    bool ownerAtHome = owner != null && owner.IsAtHome;
+
+                    // 1. Změna stavu posádky / potřeb -> přepočet rolí a pracovníků přes event
+                    if (camp.HasRosterStateChanged(owner, Parties))
+                    {
+                        EnqueueIfMissing(
+                            new CampRosterChangedEvent(GlobalTick, camp, owner),
+                            e => e.Camp.Id == camp.Id);
+                    }
+
+                    if (ownerAtHome)
+                    {
+                        // 2. Elektřina a palivo -> při změně stavu sítě okamžitý event
+                        bool powerChanged = camp.ProcessPowerUpkeep(GlobalTick);
+                        if (powerChanged)
                         {
-                            chunk.Camp.ReassignRoles(owner, Parties);
+                            EnqueueIfMissing(
+                                new CampPowerChangedEvent(GlobalTick, camp, owner),
+                                e => e.Camp.Id == camp.Id);
                         }
 
-                        chunk.Camp.AssignWorkersToStructures(owner);
-                        chunk.Camp.ProcessPowerUpkeep(GlobalTick);
-                        chunk.Camp.ProcessFoodSpoilage(GlobalTick);
-                        chunk.Camp.ProcessMaintenance(GlobalTick, owner);
-                        chunk.Camp.ProcessFarmerProduction(GlobalTick, owner);
-                        chunk.Camp.ProcessContagion(GlobalTick, owner);
+                        camp.ProcessFoodSpoilage(GlobalTick);
+                        camp.ProcessMaintenance(GlobalTick, owner!);
+                        camp.ProcessFarmerProduction(GlobalTick, owner!);
+                        camp.ProcessContagion(GlobalTick, owner!);
+
+                        // 3. Logistika a příležitostné výpravy (jen pokud není jiný oddíl venku)
+                        bool hasDetachmentOut = Parties.Any(p =>
+                            p.ParentPartyId == owner!.Id &&
+                            p.Members.Any(m => m.CurrentState != EntityState.Dead));
+
+                        if (!hasDetachmentOut)
+                        {
+                            string? shortage = camp.GetActiveLogisticsShortage(owner!);
+                            if (shortage != null)
+                            {
+                                EnqueueIfMissing(
+                                    new CampResourceLowEvent(GlobalTick, camp, owner!, shortage),
+                                    e => e.Camp.Id == camp.Id);
+                            }
+                            else if (camp.CanConsiderOpportunityDispatch(owner!, GlobalTick))
+                            {
+                                EnqueueIfMissing(
+                                    new CampOpportunityDispatchEvent(GlobalTick, camp, owner!),
+                                    e => e.Camp.Id == camp.Id);
+                            }
+                        }
                     }
                     else
                     {
-                        // Pokud je posádka pryč, obsluhované budovy nefungují
-                        chunk.Camp.AssignWorkersToStructures(null);
-                        chunk.Camp.ProcessFoodSpoilage(GlobalTick);
+                        camp.ProcessFoodSpoilage(GlobalTick);
                     }
 
-                    if (chunk.Camp.Structures.Count > 0)
+                    if (camp.Structures.Count > 0)
                     {
                         var partiesHere = Parties
                             .Where(p => p.CurrentChunkX == x && p.CurrentChunkY == y)
                             .ToList();
-                        chunk.Camp.ProcessStructureEffects(GlobalTick, partiesHere, owner);
+                        camp.ProcessStructureEffects(GlobalTick, partiesHere, owner);
                     }
                 }
             }
+        }
 
+        private async Task DrainEventQueueAsync()
+        {
+            while (EventQueue.Count > 0)
+            {
+                var ev = EventQueue.Dequeue();
+                await ev.ExecuteAsync(this);
+            }
+        }
+
+       
+
+        private void DetectSpecialDetachmentArrivals()
+        {
             foreach (var party in Parties.ToList())
             {
-                bool hasAlive = party.Members.Any(m => m.CurrentState != EntityState.Dead);
-                bool isBusy = party.Members.Any(m => m.CurrentState == EntityState.Confrontation);
+                if (!party.Members.Any(m => m.CurrentState != EntityState.Dead)) continue;
 
+                if (party.Behavior is TradeCaravanBehavior caravan && !caravan.TradeCompleted &&
+                    party.CurrentChunkX == caravan.TargetCampX && party.CurrentChunkY == caravan.TargetCampY)
+                {
+                    EventQueue.Enqueue(new CaravanArrivedEvent(GlobalTick, party));
+                }
+                else if (party.Behavior is RaiderBehavior raider && !raider.RaidCompleted &&
+                         party.CurrentChunkX == raider.TargetCampX && party.CurrentChunkY == raider.TargetCampY)
+                {
+                    EventQueue.Enqueue(new RaidersArrivedEvent(GlobalTick, party));
+                }
+            }
+        }
+
+        private void DetectAbandonedCampEntries()
+        {
+            foreach (var party in Parties.ToList())
+            {
+                if (!party.Members.Any(m => m.CurrentState != EntityState.Dead)) continue;
+                if (party.Members.Any(m => m.CurrentState == EntityState.Confrontation || m.CurrentState == EntityState.Fleeing)) continue;
+
+                var chunk = Map.GetChunk(party.CurrentChunkX, party.CurrentChunkY);
+                if (chunk?.Camp != null && chunk.Camp.IsAbandoned)
+                {
+                    EventQueue.Enqueue(new AbandonedCampEnteredEvent(GlobalTick, party, chunk));
+                }
+            }
+        }
+
+        private void DetectDetachmentReturns()
+        {
+            foreach (var party in Parties.ToList())
+            {
+                if (!party.IsExpedition) continue;
+
+                var parent = Parties.FirstOrDefault(p => p.Id == party.ParentPartyId);
+                bool parentAlive = parent != null && parent.Members.Any(m => m.CurrentState != EntityState.Dead);
+
+                if (!parentAlive)
+                {
+                    party.ParentPartyId = null;
+                    party.SetBehavior(new NomadBehavior());
+                    party.UpdatePartyStructure();
+                    continue;
+                }
+
+                if (party.IsAtHome && party.ShortTermGoal.Type == ShortTermGoalType.ReturnToCamp)
+                {
+                    EventQueue.Enqueue(new DetachmentReturnedEvent(GlobalTick, party, parent!));
+                }
+            }
+        }
+
+        private void DetectLongTermGoalDecisions()
+        {
+            foreach (var party in Parties.ToList())
+            {
                 if (party.IsExpedition) continue;
-                if (!hasAlive || isBusy || party.CurrentProject != null) continue;
+                if (!party.Members.Any(m => m.CurrentState != EntityState.Dead)) continue;
+                if (party.Members.Any(m => m.CurrentState == EntityState.Confrontation)) continue;
+                if (party.CurrentProject != null) continue;
                 if (GlobalTick < party.LongTermGoal.ExpiresAtTick) continue;
 
-                int siteX = party.HomeChunkX ?? party.CurrentChunkX;
-                int siteY = party.HomeChunkY ?? party.CurrentChunkY;
-                var siteChunk = Map.GetChunk(siteX, siteY);
-                if (siteChunk == null) continue;
-
-                // Vyfiltrujeme jen stavby, které skupina zná, zvládne skillem, ještě tu nestojí a sedí na okolí
-                /*
-                var availableBlueprints = BlueprintDatabase
-                    .GetAvailableForParty(party, BlueprintCategory.Structure)
-                    .Where(bp => siteChunk.Camp == null || !siteChunk.Camp.HasStructure(bp.Id))
-                    .Where(bp => bp.RequiredBiome != "River" || Map.IsAdjacentTo(siteX, siteY, ChunkType.Water))
-                    .Where(bp => bp.RequiredStations.All(st => siteChunk.Camp != null && siteChunk.Camp.HasStation(st)))
-                    .ToList();*/
-
-                int factionSize = Parties
-                    .Where(p => p.IsSameFactionAs(party))
-                    .Sum(p => p.Members.Count(m => m.CurrentState != EntityState.Dead));
-
-                bool campHasSpace = siteChunk.Camp == null || siteChunk.Camp.Structures.Count < siteChunk.Camp.GetMaxStructures(factionSize);
-
-                var allAvailableStructures = campHasSpace
-                    ? BlueprintDatabase
-                        .GetAvailableForParty(party, BlueprintCategory.Structure)
-                        .Where(bp => siteChunk.Camp == null || !siteChunk.Camp.HasStructure(bp.Id))
-                        .Where(bp => bp.RequiredBiome != "River" || Map.IsAdjacentTo(siteX, siteY, ChunkType.Water))
-                        .Where(bp => bp.RequiredStations.All(st => siteChunk.Camp != null && siteChunk.Camp.HasStation(st)))
-                        .ToList()
-                    : new List<Blueprint>();
-
-                var availableBlueprints = BlueprintRecommender.SelectTopCandidates(party, siteChunk.Camp, allAvailableStructures, maxCount: 6);
-
-                int otherPartiesCount = Parties.Count(p => p != party && p.Members.Any(m => m.CurrentState != EntityState.Dead));
-
-
-                var decision = await LlmService.DecidePartyGoalAsync(
-                    party,
-                    availableBlueprints,
-                    otherPartiesCount,
-                    siteChunk.Type.ToString());
-
-                party.ApplyGoalDecision(decision, availableBlueprints, Map, GlobalTick);
+                EventQueue.Enqueue(new ChooseLongTermGoalEvent(GlobalTick, party));
             }
-
-            var newExpeditions = new List<Party>();
-            var toRemove = new List<Party>();
-
-            foreach (var party in Parties.ToList())
-            {
-                if (party.IsExpedition)
-                {
-                    var parent = Parties.FirstOrDefault(p => p.Id == party.ParentPartyId);
-                    bool parentAlive = parent != null && parent.Members.Any(m => m.CurrentState != EntityState.Dead);
-
-                    // Pokud mateřská skupina zemřela, výprava se osamostatní
-                    if (!parentAlive)
-                    {
-                        party.ParentPartyId = null;
-                        party.SetBehavior(new NomadBehavior());
-                        party.UpdatePartyStructure();
-                        continue;
-                    }
-
-                    // Návrat domů -> sloučení zpět
-                    if (party.IsAtHome && party.ShortTermGoal.Type == ShortTermGoalType.ReturnToCamp)
-                    {
-                        var homeChunk = Map.GetChunk(party.CurrentChunkX, party.CurrentChunkY);
-                        if (homeChunk != null)
-                        {
-                            parent!.AbsorbExpedition(party, homeChunk, GlobalTick);
-                            toRemove.Add(party);
-                        }
-                    }
-                }
-                else
-                {
-                    var detachment = party.TrySpawnRaiders(Map, Parties, GlobalTick)
-                                  ?? party.TrySpawnCaravan(Map, Parties, GlobalTick)
-                                  ?? party.TrySpawnExpedition(Map, Parties, GlobalTick);
-                    if (detachment != null) newExpeditions.Add(detachment);
-                }
-            }
-
-            foreach (var deadExp in toRemove) Parties.Remove(deadExp);
-            Parties.AddRange(newExpeditions);
         }
 
         private void DetectMutinies()
@@ -286,9 +345,15 @@ namespace zombie_hra
                     {
                         if (partyA.IsSameFactionAs(partyB)) continue;
 
-                        if ((partyA.Behavior is TradeCaravanBehavior cA && cA.TradeCompleted && partyB.HomeCampId == Map.GetChunk(cA.TargetCampX, cA.TargetCampY)?.Camp?.Id) ||
-                            (partyB.Behavior is TradeCaravanBehavior cB && cB.TradeCompleted && partyA.HomeCampId == Map.GetChunk(cB.TargetCampX, cB.TargetCampY)?.Camp?.Id))
-                            continue;
+                        bool isCaravanAtTargetHost =
+                            (partyA.Behavior is TradeCaravanBehavior cA && partyA.CurrentChunkX == cA.TargetCampX && partyA.CurrentChunkY == cA.TargetCampY && partyB.HomeCampId == Map.GetChunk(cA.TargetCampX, cA.TargetCampY)?.Camp?.Id) ||
+                            (partyB.Behavior is TradeCaravanBehavior cB && partyB.CurrentChunkX == cB.TargetCampX && partyB.CurrentChunkY == cB.TargetCampY && partyA.HomeCampId == Map.GetChunk(cB.TargetCampX, cB.TargetCampY)?.Camp?.Id);
+
+                        bool isRaiderAtTarget =
+                            (partyA.Behavior is RaiderBehavior rA && !rA.RaidCompleted && partyA.CurrentChunkX == rA.TargetCampX && partyA.CurrentChunkY == rA.TargetCampY) ||
+                            (partyB.Behavior is RaiderBehavior rB && !rB.RaidCompleted && partyB.CurrentChunkX == rB.TargetCampX && partyB.CurrentChunkY == rB.TargetCampY);
+
+                        if (isCaravanAtTargetHost || isRaiderAtTarget) continue;
 
                         partyA.CancelDestination();
                         partyB.CancelDestination();
@@ -308,7 +373,11 @@ namespace zombie_hra
                 }
             }
         }
-
+        public void EnqueueIfMissing<T>(T ev, Func<T, bool> predicate) where T : GameEvent
+        {
+            if (EventQueue.OfType<T>().Any(predicate)) return;
+            EventQueue.Enqueue(ev);
+        }
         private void DetectZombieHordes()
         {
             const int hordeCooldownTicks = 12;
@@ -319,7 +388,7 @@ namespace zombie_hra
                 {
                     var chunk = Map.Chunks[x, y];
                     var camp = chunk.Camp;
-                    if (camp == null) continue;
+                    if (camp == null || camp.IsAbandoned) continue;
 
                     if (GlobalTick - camp.LastHordeTick < hordeCooldownTicks) continue;
 
@@ -339,137 +408,6 @@ namespace zombie_hra
                         camp.LastHordeTick = GlobalTick;
                         EventQueue.Enqueue(new ZombieHordeEvent(GlobalTick, camp, chunk.Type));
                     }
-                }
-            }
-        }
-        private void ProcessSpecialDetachmentArrivals()
-        {
-            foreach (var party in Parties.ToList())
-            {
-                var alive = party.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
-                if (alive.Count == 0) continue;
-
-                // 1. PŘÍJEZD OBCHODNÍ KARAVANY DO CÍLOVÉHO TÁBORA
-                if (party.Behavior is TradeCaravanBehavior caravan && !caravan.TradeCompleted &&
-                    party.CurrentChunkX == caravan.TargetCampX && party.CurrentChunkY == caravan.TargetCampY)
-                {
-                    var targetCamp = Map.GetChunk(caravan.TargetCampX, caravan.TargetCampY)?.Camp;
-                    if (targetCamp == null)
-                    {
-                        caravan.TradeCompleted = true;
-                        continue;
-                    }
-
-                    var targetOwner = Parties.FirstOrDefault(p => p.Id == targetCamp.OwnerPartyId);
-                    bool hasLivingHosts = targetOwner != null
-                        && targetOwner.IsAtHome
-                        && targetOwner.Members.Any(m => m.CurrentState != EntityState.Dead);
-
-                    if (!hasLivingHosts)
-                    {
-                        caravan.TradeCompleted = true;
-                        SimulationLog.Add("TRADE", $"Caravan led by {alive.First().Name} arrived at {targetCamp.Name}, but the camp is abandoned. Returning home.", GlobalTick);
-                        continue;
-                    }
-                    bool hostIsHostile = targetOwner != null && targetOwner.Governance == GovernanceType.Autocracy
-                        && targetOwner.Members.Any(m => m.HasTrait(NpcTrait.Ruthless));
-
-                    // Pokud je cílový tábor nepřátelský, karavanu neřešíme tady -> propadne do EncounterEvent
-                    if (hostIsHostile && targetOwner!.IsAtHome) continue;
-
-                    int swaps = 0;
-                    for (int attempt = 0; attempt < 3; attempt++)
-                    {
-                        Item? desired = !string.IsNullOrEmpty(caravan.WantedItemKey)
-                            ? targetCamp.Storage.FirstOrDefault(i => string.Equals(i.ItemKey, caravan.WantedItemKey, StringComparison.OrdinalIgnoreCase))
-                            : null;
-
-                        desired ??= targetCamp.Storage.FirstOrDefault(i => i.Category == zombie_hra.items.ItemCategory.Material || i.Category == zombie_hra.items.ItemCategory.Medical);
-                        if (desired == null) break;
-
-                        // Najdeme zboží u karavany, které může nabídnout (nechává si aspoň 1 jídlo na zpáteční cestu)
-                        NpcEntity? seller = null;
-                        Item? offered = null;
-                        foreach (var trader in alive)
-                        {
-                            int foodCount = trader.Inventory.Count(i => i.Category == zombie_hra.items.ItemCategory.Food);
-                            offered = trader.Inventory.FirstOrDefault(i =>
-                                !string.Equals(i.ItemKey, caravan.WantedItemKey, StringComparison.OrdinalIgnoreCase) &&
-                                (i.Category != zombie_hra.items.ItemCategory.Food || foodCount > 1));
-
-                            if (offered != null)
-                            {
-                                seller = trader;
-                                break;
-                            }
-                        }
-
-                        if (seller == null || offered == null) break;
-
-                        seller.Inventory.Remove(offered);
-                        targetCamp.Storage.Add(offered);
-
-                        targetCamp.Storage.Remove(desired);
-                        if (!seller.TryAddItem(desired))
-                            alive.OrderByDescending(m => m.RemainingCarryWeight).First().TryAddItem(desired);
-
-                        swaps++;
-                    }
-
-                    caravan.TradeCompleted = true;
-                    var leadTrader = alive.First();
-
-                    if (swaps > 0)
-                    {
-                        SimulationLog.Add("TRADE", $"Caravan led by {leadTrader.Name} completed {swaps} trade(s) with {targetCamp.Name}!", GlobalTick);
-                        if (targetOwner != null)
-                        {
-                            var hostLeader = targetOwner.Members.FirstOrDefault(m => m.CurrentState != EntityState.Dead);
-                            if (hostLeader != null)
-                            {
-                                leadTrader.ModifyRelationship(hostLeader, +15, +10);
-                                hostLeader.ModifyRelationship(leadTrader, +15, +10);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        SimulationLog.Add("TRADE", $"Caravan led by {leadTrader.Name} visited {targetCamp.Name} but found nothing to swap.", GlobalTick);
-                    }
-                }
-
-                // 2. PŘÍJEZD NÁJEZDNÍKŮ DO NEBRÁNĚNÉHO TÁBORA
-                if (party.Behavior is RaiderBehavior raider && !raider.RaidCompleted &&
-                    party.CurrentChunkX == raider.TargetCampX && party.CurrentChunkY == raider.TargetCampY)
-                {
-                    var targetCamp = Map.GetChunk(raider.TargetCampX, raider.TargetCampY)?.Camp;
-                    if (targetCamp == null)
-                    {
-                        raider.RaidCompleted = true;
-                        continue;
-                    }
-
-                    bool hasDefenders = Parties.Any(p => !p.IsSameFactionAs(party)
-                        && p.CurrentChunkX == raider.TargetCampX && p.CurrentChunkY == raider.TargetCampY
-                        && p.Members.Any(m => m.CurrentState != EntityState.Dead));
-
-                    // Pokud jsou tam obránci, vyřeší to EncounterEvent; pokud je tábor prázdný, rovnou rabují
-                    if (hasDefenders) continue;
-
-                    int stolen = 0;
-                    for (int i = targetCamp.Storage.Count - 1; i >= 0 && stolen < 6; i--)
-                    {
-                        var loot = targetCamp.Storage[i];
-                        var carrier = alive.OrderByDescending(m => m.RemainingCarryWeight).FirstOrDefault(m => m.TryAddItem(loot));
-                        if (carrier != null)
-                        {
-                            targetCamp.Storage.RemoveAt(i);
-                            stolen++;
-                        }
-                    }
-
-                    raider.RaidCompleted = true;
-                    SimulationLog.Add("COMBAT", $"Raiders led by {alive.First().Name} pillaged undefended {targetCamp.Name} and stole {stolen} item(s)!", GlobalTick);
                 }
             }
         }

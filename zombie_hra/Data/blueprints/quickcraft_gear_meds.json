@@ -5,10 +5,21 @@
     "category": "QuickCraft",
     "effectSummary": "Stabilizes fractured limbs so they heal faster",
     "minCraftingSkill": 1,
-    "requiredMaterials": { "wood": 1, "cloth": 1 },
+    "requiredMaterials": {
+      "wood": 1,
+      "cloth": 1
+    },
     "requiredWorkTicks": 1,
     "components": [
-      { "type": "ItemOutput", "itemType": "Medical", "name": "Wooden Splint", "itemKey": "wooden_splint", "weight": 0.6, "value": 15, "treatsConditions": ["Fracture"] }
+      {
+        "type": "ItemOutput",
+        "itemType": "Medical",
+        "name": "Wooden Splint",
+        "itemKey": "wooden_splint",
+        "weight": 0.6,
+        "value": 15,
+        "treatsConditions": [ "Fracture" ]
+      }
     ]
   },
   {
@@ -17,10 +28,21 @@
     "category": "QuickCraft",
     "effectSummary": "Natural remedy for bleeding wounds and mild illness",
     "minCraftingSkill": 1,
-    "requiredMaterials": { "herbs": 2, "cloth": 1 },
+    "requiredMaterials": {
+      "herbs": 2,
+      "cloth": 1
+    },
     "requiredWorkTicks": 1,
     "components": [
-      { "type": "ItemOutput", "itemType": "Medical", "name": "Herbal Poultice", "itemKey": "herbal_poultice", "weight": 0.3, "value": 18, "treatsConditions": ["BleedingWound", "Illness"] }
+      {
+        "type": "ItemOutput",
+        "itemType": "Medical",
+        "name": "Herbal Poultice",
+        "itemKey": "herbal_poultice",
+        "weight": 0.3,
+        "value": 18,
+        "treatsConditions": [ "BleedingWound", "Illness" ]
+      }
     ]
   },
   {
@@ -30,11 +52,22 @@
     "effectSummary": "Treats severe infections and contagious illnesses",
     "minCraftingSkill": 2,
     "minMedicineSkill": 3,
-    "requiredStations": ["medical_table"],
-    "requiredMaterials": { "medical_compound": 1, "alcohol": 1 },
+    "requiredStations": [ "medical_table" ],
+    "requiredMaterials": {
+      "medical_compound": 1,
+      "alcohol": 1
+    },
     "requiredWorkTicks": 1,
     "components": [
-      { "type": "ItemOutput", "itemType": "Medical", "name": "Synthesized Antibiotics", "itemKey": "crafted_antibiotics", "weight": 0.2, "value": 70, "treatsConditions": ["Infection", "Illness"] }
+      {
+        "type": "ItemOutput",
+        "itemType": "Medical",
+        "name": "Synthesized Antibiotics",
+        "itemKey": "crafted_antibiotics",
+        "weight": 0.2,
+        "value": 70,
+        "treatsConditions": [ "Infection", "Illness" ]
+      }
     ]
   },
   {
@@ -43,10 +76,22 @@
     "category": "QuickCraft",
     "effectSummary": "Basic melee weapon (+14 dmg)",
     "minCraftingSkill": 1,
-    "requiredMaterials": { "wood": 2, "scrap_metal": 1 },
+    "requiredMaterials": {
+      "wood": 2,
+      "scrap_metal": 1
+    },
     "requiredWorkTicks": 1,
     "components": [
-      { "type": "ItemOutput", "itemType": "Weapon", "name": "Reinforced Spear", "itemKey": "wooden_spear", "weight": 1.6, "value": 22, "damageBonus": 14, "maxDurability": 40 }
+      {
+        "type": "ItemOutput",
+        "itemType": "Weapon",
+        "name": "Reinforced Spear",
+        "itemKey": "wooden_spear",
+        "weight": 1.6,
+        "value": 22,
+        "damageBonus": 14,
+        "maxDurability": 40
+      }
     ]
   },
   {
@@ -55,11 +100,23 @@
     "category": "QuickCraft",
     "effectSummary": "Sharp melee blade (+22 dmg)",
     "minCraftingSkill": 3,
-    "requiredStations": ["workshop"],
-    "requiredMaterials": { "scrap_metal": 3, "leather": 1 },
+    "requiredStations": [ "workshop" ],
+    "requiredMaterials": {
+      "scrap_metal": 3,
+      "leather": 1
+    },
     "requiredWorkTicks": 1,
     "components": [
-      { "type": "ItemOutput", "itemType": "Weapon", "name": "Scrap Machete", "itemKey": "scrap_machete", "weight": 1.4, "value": 55, "damageBonus": 22, "maxDurability": 60 }
+      {
+        "type": "ItemOutput",
+        "itemType": "Weapon",
+        "name": "Scrap Machete",
+        "itemKey": "scrap_machete",
+        "weight": 1.4,
+        "value": 55,
+        "damageBonus": 22,
+        "maxDurability": 60
+      }
     ]
   },
   {
@@ -68,11 +125,24 @@
     "category": "QuickCraft",
     "effectSummary": "Masterwork melee weapon (+30 dmg)",
     "minCraftingSkill": 4,
-    "requiredStations": ["forge"],
-    "requiredMaterials": { "steel_plate": 1, "leather": 1, "wood": 1 },
+    "requiredStations": [ "forge" ],
+    "requiredMaterials": {
+      "steel_plate": 1,
+      "leather": 1,
+      "wood": 1
+    },
     "requiredWorkTicks": 2,
     "components": [
-      { "type": "ItemOutput", "itemType": "Weapon", "name": "Forged Steel Blade", "itemKey": "forged_steel_sword", "weight": 2.0, "value": 95, "damageBonus": 30, "maxDurability": 90 }
+      {
+        "type": "ItemOutput",
+        "itemType": "Weapon",
+        "name": "Forged Steel Blade",
+        "itemKey": "forged_steel_sword",
+        "weight": 2.0,
+        "value": 95,
+        "damageBonus": 30,
+        "maxDurability": 90
+      }
     ]
   },
   {
@@ -81,11 +151,24 @@
     "category": "QuickCraft",
     "effectSummary": "Powerful firearm (+38 dmg)",
     "minCraftingSkill": 4,
-    "requiredStations": ["workshop"],
-    "requiredMaterials": { "gun_parts": 1, "wood": 2, "mechanical_parts": 1 },
+    "requiredStations": [ "workshop" ],
+    "requiredMaterials": {
+      "gun_parts": 1,
+      "wood": 2,
+      "mechanical_parts": 1
+    },
     "requiredWorkTicks": 2,
     "components": [
-      { "type": "ItemOutput", "itemType": "Weapon", "name": "Scrap Hunting Rifle", "itemKey": "scrap_rifle", "weight": 3.5, "value": 140, "damageBonus": 38, "maxDurability": 55 }
+      {
+        "type": "ItemOutput",
+        "itemType": "Weapon",
+        "name": "Scrap Hunting Rifle",
+        "itemKey": "scrap_rifle",
+        "weight": 3.5,
+        "value": 140,
+        "damageBonus": 38,
+        "maxDurability": 55
+      }
     ]
   },
   {
@@ -94,10 +177,22 @@
     "category": "QuickCraft",
     "effectSummary": "Light armor (+10 defense)",
     "minCraftingSkill": 1,
-    "requiredMaterials": { "leather": 3, "cloth": 2 },
+    "requiredMaterials": {
+      "leather": 3,
+      "cloth": 2
+    },
     "requiredWorkTicks": 1,
     "components": [
-      { "type": "ItemOutput", "itemType": "Armor", "name": "Stitched Leather Armor", "itemKey": "leather_cuirass", "weight": 2.2, "value": 30, "defenseBonus": 10, "maxDurability": 45 }
+      {
+        "type": "ItemOutput",
+        "itemType": "Armor",
+        "name": "Stitched Leather Armor",
+        "itemKey": "leather_cuirass",
+        "weight": 2.2,
+        "value": 30,
+        "defenseBonus": 10,
+        "maxDurability": 45
+      }
     ]
   },
   {
@@ -106,11 +201,74 @@
     "category": "QuickCraft",
     "effectSummary": "Heavy armor (+28 defense)",
     "minCraftingSkill": 4,
-    "requiredStations": ["forge"],
-    "requiredMaterials": { "steel_plate": 2, "leather": 2, "cloth": 2 },
+    "requiredStations": [ "forge" ],
+    "requiredMaterials": {
+      "steel_plate": 2,
+      "leather": 2,
+      "cloth": 2
+    },
     "requiredWorkTicks": 2,
     "components": [
-      { "type": "ItemOutput", "itemType": "Armor", "name": "Forged Steel Plate Armor", "itemKey": "steel_plate_armor", "weight": 6.0, "value": 115, "defenseBonus": 28, "maxDurability": 90 }
+      {
+        "type": "ItemOutput",
+        "itemType": "Armor",
+        "name": "Forged Steel Plate Armor",
+        "itemKey": "steel_plate_armor",
+        "weight": 6.0,
+        "value": 115,
+        "defenseBonus": 28,
+        "maxDurability": 90
+      }
+    ]
+  },
+  {
+    "id": "improvised_sling_bag",
+    "name": "Improvised Sling Bag",
+    "category": "QuickCraft",
+    "effectSummary": "Simple stitched bag (+8 kg carry capacity)",
+    "minCraftingSkill": 1,
+    "requiredMaterials": {
+      "cloth": 3,
+      "leather": 1
+    },
+    "requiredWorkTicks": 1,
+    "components": [
+      {
+        "type": "ItemOutput",
+        "itemType": "Backpack",
+        "name": "Improvised Sling Bag",
+        "itemKey": "improvised_sling_bag",
+        "weight": 0.5,
+        "value": 25,
+        "carryCapacityBonus": 8,
+        "maxDurability": 40
+      }
+    ]
+  },
+  {
+    "id": "reinforced_hiking_pack",
+    "name": "Reinforced Hiking Pack",
+    "category": "QuickCraft",
+    "effectSummary": "Sturdy expedition backpack (+18 kg carry capacity)",
+    "minCraftingSkill": 3,
+    "requiredStations": [ "workshop" ],
+    "requiredMaterials": {
+      "cloth": 4,
+      "leather": 3,
+      "plastic": 2
+    },
+    "requiredWorkTicks": 2,
+    "components": [
+      {
+        "type": "ItemOutput",
+        "itemType": "Backpack",
+        "name": "Reinforced Hiking Pack",
+        "itemKey": "reinforced_hiking_pack",
+        "weight": 1.2,
+        "value": 65,
+        "carryCapacityBonus": 18,
+        "maxDurability": 65
+      }
     ]
   }
 ]

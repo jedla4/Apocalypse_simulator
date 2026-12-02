@@ -209,6 +209,7 @@
     "effectSummary": "Powered cooling (Level 2): food lasts 5x longer (uses 10 power)",
     "minCraftingSkill": 3,
     "requiredStations": [ "workshop" ],
+    "replacesStructureId": "root_cellar",
     "requiredMaterials": {
       "scrap_metal": 6,
       "electric_scrap": 4,
@@ -235,6 +236,7 @@
     "effectSummary": "Deep freeze (Level 3): stops food spoilage completely (uses 20 power)",
     "minCraftingSkill": 4,
     "requiredStations": [ "workshop" ],
+    "replacesStructureId": "powered_fridge",
     "requiredMaterials": {
       "steel_plate": 2,
       "electric_scrap": 6,

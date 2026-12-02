@@ -43,6 +43,13 @@ namespace zombie_hra
             if (roll < 90) return new ArmorItem("Motorcycle Helmet", 35, 10, 30);
             return new ArmorItem("Kevlar Vest", 100, 25, 50);
         }
+        private static Item GetRandomBackpack(Random rnd)
+        {
+            int roll = rnd.Next(100);
+            if (roll < 55) return new BackpackItem("School Backpack", 20, 8.0, 40, weight: 0.6);
+            if (roll < 88) return new BackpackItem("Hiking Backpack", 45, 18.0, 60, weight: 1.2);
+            return new BackpackItem("Military Rucksack", 90, 30.0, 80, weight: 2.0);
+        }
 
         // (Název, TradeValue, MaterialType)
         private static Item GetRandomMaterial(Random rnd, ChunkType terrain)
@@ -92,11 +99,12 @@ namespace zombie_hra
                 else
                 {
                     // Ve městech a vesnicích
-                    if (itemTypeRoll < 30) foundLoot.Add(GetRandomFood(rnd));
-                    else if (itemTypeRoll < 50) foundLoot.Add(GetRandomMaterial(rnd,terrain));
-                    else if (itemTypeRoll < 70) foundLoot.Add(GetRandomMedical(rnd));
-                    else if (itemTypeRoll < 90) foundLoot.Add(GetRandomWeapon(rnd));
-                    else foundLoot.Add(GetRandomArmor(rnd));
+                    if (itemTypeRoll < 28) foundLoot.Add(GetRandomFood(rnd));
+                    else if (itemTypeRoll < 48) foundLoot.Add(GetRandomMaterial(rnd, terrain));
+                    else if (itemTypeRoll < 66) foundLoot.Add(GetRandomMedical(rnd));
+                    else if (itemTypeRoll < 84) foundLoot.Add(GetRandomWeapon(rnd));
+                    else if (itemTypeRoll < 93) foundLoot.Add(GetRandomArmor(rnd));
+                    else foundLoot.Add(GetRandomBackpack(rnd));
                 }
 
                 // Ve velkém městě je 20% šance, že najdeš JEŠTĚ jeden předmět

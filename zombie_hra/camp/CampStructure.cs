@@ -8,6 +8,8 @@
     public bool HasFuel { get; set; } = true;
     public List<Guid> AssignedWorkerIds { get; } = new();
 
+    public int FuelTicksRemaining { get; set; } = 0;
+    public int FuelMaxTicks { get; set; } = 0;
     public int AssignedWorkersCount => AssignedWorkerIds.Count;
     public bool IsFunctional => Integrity > 0 && IsPowered && IsStaffed && HasFuel;
 

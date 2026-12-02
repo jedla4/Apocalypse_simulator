@@ -75,16 +75,31 @@ public static class BlueprintRecommender
             score -= 40;
         }
 
+        bool isUpgrade = !string.IsNullOrEmpty(bp.ReplacesStructureId)
+            && camp != null
+            && camp.HasStructure(bp.ReplacesStructureId);
+
+        if (isUpgrade)
+        {
+            score += 18;
+        }
+
         // Penalizace obsluhované budovy, pokud tábor už nemá volné lidi doma na její provoz
         if (bp.RequiresStaffing && camp != null)
         {
-            int homeWorkers = alive.Count(m => camp.GetRole(m.Id) != CampRole.Looter);
-            int staffedBuildingsCount = camp.Structures.Count(s => BlueprintDatabase.Get(s.BlueprintId)?.RequiresStaffing ?? false);
-            bool hasUnstaffedBuilding = camp.Structures.Any(s => !s.IsStaffed);
+            bool replacesStaffed = isUpgrade
+                && (BlueprintDatabase.Get(bp.ReplacesStructureId!)?.RequiresStaffing ?? false);
 
-            if (hasUnstaffedBuilding || staffedBuildingsCount >= homeWorkers)
+            if (!replacesStaffed)
             {
-                score -= 55;
+                int homeWorkers = alive.Count(m => camp.GetRole(m.Id) != CampRole.Looter);
+                int staffedBuildingsCount = camp.Structures.Count(s => BlueprintDatabase.Get(s.BlueprintId)?.RequiresStaffing ?? false);
+                bool hasUnstaffedBuilding = camp.Structures.Any(s => !s.IsStaffed);
+
+                if (hasUnstaffedBuilding || staffedBuildingsCount >= homeWorkers)
+                {
+                    score -= 55;
+                }
             }
         }
 

@@ -34,6 +34,9 @@ public static class ScenarioBuilder
             default:
                 BuildDefaultSandbox(engine);
                 break;
+            case "industrial_outpost":
+                BuildIndustrialOutpost(engine);
+                break;
         }
 
         SimulationLog.Add("SYSTEM", $"Loaded scenario: '{scenarioName}'" + (seed.HasValue ? $" (Seed: {seed})" : ""));
@@ -587,5 +590,119 @@ public static class ScenarioBuilder
         rbCamp?.ReassignRoles(riverbendParty, engine.Parties);
         pwCamp?.ReassignRoles(pinewoodParty, engine.Parties);
         ifCamp?.ReassignRoles(ironFistParty, engine.Parties);
+    }
+    private static void BuildIndustrialOutpost(GameEngine engine)
+    {
+        // [9, 7] je Forest u vody [9, 8] a hned vedle City [8, 6]
+        const int baseX = 9, baseY = 7;
+
+        var specs = new (string Name, string Arch, int Str, int Cour, int Cmb, int Med, int Scv, int Crf, int Cha, NpcTrait T1, NpcTrait T2, string Wpn, int WpnDmg, string? Arm, int ArmDef, string? Pack, double PackKg)[]
+        {
+        ("Adam",   "Bývalý voják",     20, 75, 5, 2, 2, 2, 3, NpcTrait.Altruistic, NpcTrait.Forgiving, "Hunting Knife", 15, "Kevlar Vest",       25, "Hiking Backpack",   18),
+        ("Barbora","Bývalá policistka",19, 72, 5, 3, 2, 2, 2, NpcTrait.Trusting,   NpcTrait.Generous,  "Hunting Knife", 15, "Kevlar Vest",       25, "Hiking Backpack",   18),
+        ("Cyril",  "Strážný",          18, 70, 4, 2, 2, 2, 2, NpcTrait.Altruistic, NpcTrait.Trusting,  "Spiked Bat",    18, "Leather Jacket",     5, "School Backpack",    8),
+        ("Daniel", "Hlavní inženýr",   18, 60, 2, 1, 2, 5, 2, NpcTrait.Trusting,   NpcTrait.Forgiving, "Crowbar",       12, "Leather Jacket",     5, "Hiking Backpack",   18),
+        ("Eliška", "Chemička",         15, 55, 2, 3, 2, 5, 3, NpcTrait.Altruistic, NpcTrait.Generous,  "Baseball Bat",  10, "Leather Jacket",     5, "School Backpack",    8),
+        ("Franta", "Agronom",          17, 55, 2, 3, 2, 4, 2, NpcTrait.Generous,   NpcTrait.Forgiving, "Baseball Bat",  10, null,                 0, "School Backpack",    8),
+        ("Gábina", "Zdravotní sestra", 14, 50, 1, 5, 2, 3, 4, NpcTrait.Altruistic, NpcTrait.Trusting,  "Rusty Pipe",     5, null,                 0, "School Backpack",    8),
+        ("Honza",  "Učitel",           15, 55, 2, 4, 2, 2, 5, NpcTrait.Forgiving,  NpcTrait.Generous,  "Baseball Bat",  10, null,                 0, null,                 0),
+        ("Ivana",  "Průzkumnice",      17, 80, 4, 2, 5, 2, 3, NpcTrait.Trusting,   NpcTrait.Generous,  "Hunting Knife", 15, "Motorcycle Helmet", 10, "Military Rucksack", 30),
+        ("Jakub",  "Kurýr",            18, 80, 4, 3, 5, 2, 3, NpcTrait.Altruistic, NpcTrait.Forgiving, "Hunting Knife", 15, "Motorcycle Helmet", 10, "Military Rucksack", 30)
+        };
+
+        var members = new List<NpcEntity>();
+        foreach (var s in specs)
+        {
+            var npc = CreateNpc(s.Name, strength: s.Str, courage: s.Cour, despair: 5);
+            npc.ChunkX = baseX;
+            npc.ChunkY = baseY;
+            npc.Stats.Archetype = s.Arch;
+            npc.Skills.Combat = s.Cmb;
+            npc.Skills.Medicine = s.Med;
+            npc.Skills.Scavenging = s.Scv;
+            npc.Skills.Crafting = s.Crf;
+            npc.Skills.Charisma = s.Cha;
+            npc.Traits = new() { s.T1, s.T2 };
+
+            npc.Inventory.Add(new WeaponItem(s.Wpn, 35, s.WpnDmg, 50));
+            if (s.Arm != null)
+                npc.Inventory.Add(new ArmorItem(s.Arm, 40, s.ArmDef, 50));
+            if (s.Pack != null)
+                npc.Inventory.Add(new BackpackItem(s.Pack, 45, s.PackKg, 60, weight: s.PackKg >= 30 ? 2.0 : 1.0));
+
+            npc.Inventory.Add(new FoodItem("Can of Beans", 15, 30, 9999));
+            npc.EvaluateAndEquipBestGear();
+            members.Add(npc);
+        }
+
+        var party = new Party(members[0]) { CurrentChunkX = baseX, CurrentChunkY = baseY };
+        for (int i = 1; i < members.Count; i++)
+            party.AddMember(members[i]);
+
+        var camp = party.SettleHere(engine.Map, 0);
+        if (camp != null)
+        {
+            camp.Name = "Ironwood Outpost";
+
+            // 13/13 budov (plný limit pro 10 lidí) -> otestuje upgrady i plynulý chod generátoru
+            string[] initialStructures =
+            {
+            "diesel_generator",
+            "workshop",
+            "chemistry_lab",
+            "powered_fridge",
+            "greenhouse",
+            "smokehouse",
+            "field_infirmary",
+            "wooden_watchtower",
+            "palisade",
+            "barbed_wire_perimeter",
+            "bunk_shelter",
+            "sanitation_latrine",
+            "rain_collector"
+        };
+
+            foreach (var id in initialStructures)
+                camp.AddStructure(id);
+
+            // Zásoby ve skladu (jen 2 ks fuel -> hned se spustí proaktivní výprava pro palivo)
+            for (int i = 0; i < 2; i++) camp.Storage.Add(MaterialDatabase.CreateItem("fuel"));
+            for (int i = 0; i < 22; i++) camp.Storage.Add(new FoodItem("Can of Beans", 15, 30, 9999));
+            for (int i = 0; i < 6; i++) camp.Storage.Add(new FoodItem("Fresh Vegetables", 20, 25, 25));
+            for (int i = 0; i < 6; i++) camp.Storage.Add(MaterialDatabase.CreateItem("wood"));
+            for (int i = 0; i < 8; i++) camp.Storage.Add(MaterialDatabase.CreateItem("stone"));
+            for (int i = 0; i < 8; i++) camp.Storage.Add(MaterialDatabase.CreateItem("scrap_metal"));
+            for (int i = 0; i < 4; i++) camp.Storage.Add(MaterialDatabase.CreateItem("electric_scrap"));
+            for (int i = 0; i < 2; i++) camp.Storage.Add(MaterialDatabase.CreateItem("steel_plate"));
+            for (int i = 0; i < 2; i++) camp.Storage.Add(MaterialDatabase.CreateItem("cement"));
+            for (int i = 0; i < 3; i++) camp.Storage.Add(new MedicalItem("First Aid Kit", 40, 50));
+
+            // Jeden náhradní batoh ve skladu (Honza bez batohu si ho hned vezme)
+            camp.Storage.Add(new BackpackItem("Hiking Backpack", 45, 18.0, 60, weight: 1.2));
+        }
+
+        // Zná základní stavby + 2 upgrady (reinforced_concrete_wall, searchlight_tower);
+        // ostatní high-tech plány (walk_in_freezer, electric_fence, blacksmith_forge) musí najít výpravy ve městech
+        party.KnownBlueprints.UnionWith(new[]
+        {
+        "diesel_generator", "workshop", "chemistry_lab", "powered_fridge",
+        "greenhouse", "smokehouse", "field_infirmary", "wooden_watchtower",
+        "palisade", "barbed_wire_perimeter", "bunk_shelter", "sanitation_latrine",
+        "rain_collector", "reinforced_concrete_wall", "searchlight_tower",
+        "scrap_machete", "scrap_vest", "reinforced_hiking_pack"
+    });
+
+        party.LongTermGoal = new LongTermGoal
+        {
+            Type = LongTermGoalType.SurviveAndExplore,
+            Reason = "Maintaining power grid and planning camp upgrades.",
+            StartedAtTick = 0,
+            ExpiresAtTick = 1
+        };
+
+        party.UpdatePartyStructure();
+        engine.Parties.Add(party);
+        camp?.ReassignRoles(party, engine.Parties);
+        camp?.AssignWorkersToStructures(party);
     }
 }

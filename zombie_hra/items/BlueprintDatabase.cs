@@ -64,6 +64,12 @@ public static class BlueprintDatabase
                     errors++;
                 }
             }
+
+            if (!string.IsNullOrEmpty(bp.ReplacesStructureId) && !_blueprints.ContainsKey(bp.ReplacesStructureId))
+            {
+                SimulationLog.Add("SYSTEM", $"[VALIDATOR] Blueprint '{bp.Id}' odkazuje na neexistující ReplacesStructureId '{bp.ReplacesStructureId}'!");
+                errors++;
+            }
         }
 
         if (errors == 0)

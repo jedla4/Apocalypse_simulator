@@ -69,7 +69,7 @@
     "requiredMaterials": { "scrap_metal": 8, "electric_scrap": 6, "fuel": 4, "engine": 1 },
     "requiredWorkTicks": 18,
     "components": [
-      { "type": "PowerGrid", "produces": 60, "fuelItemKey": "fuel", "fuelIntervalTicks": 8 },
+      { "type": "PowerGrid", "produces": 60, "fuelItemKey": "fuel", "fuelIntervalTicks": 16 },
       { "type": "StationProvider", "stations": ["power_grid"] }
     ]
   }

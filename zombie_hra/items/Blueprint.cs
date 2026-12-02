@@ -18,6 +18,7 @@ public class Blueprint
     public int MinMedicineSkill { get; set; } = 0;
     public string? RequiredBiome { get; set; } = null;
     public List<string> RequiredStations { get; set; } = new();
+    public string? ReplacesStructureId { get; set; } = null;
 
     // Obsluha budovy (MaxWorkers == 0 -> pasivní budova bez obsluhy)
     public string? StaffingRole { get; set; } = null; // "Farmer", "Crafter", "Guard", "Medic", "Any"

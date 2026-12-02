@@ -20,6 +20,16 @@ namespace zombie_hra.Behaviors
 public class ExpeditionBehavior : IPartyBehavior
 {
     public bool CanUseHomeStorage => false;
+    public int LaunchedAtTick { get; }
+    public bool SeekingBlueprints { get; }
+    public int InitialKnownBlueprintsCount { get; }
+
+    public ExpeditionBehavior(int launchedAtTick = 0, bool seekingBlueprints = false, int initialKnownBlueprintsCount = 0)
+    {
+        LaunchedAtTick = launchedAtTick;
+        SeekingBlueprints = seekingBlueprints;
+        InitialKnownBlueprintsCount = initialKnownBlueprintsCount;
+    }
 
     public void UpdateShortTermGoal(Party party, int currentTick, List<Party>? allParties, WorldMap? map)
     {
@@ -32,7 +42,7 @@ public class ExpeditionBehavior : IPartyBehavior
         bool goalSatisfied = false;
 
         if (party.ShortTermGoal.Type == ShortTermGoalType.GatherMaterial &&
-    !string.IsNullOrEmpty(party.ShortTermGoal.TargetItemKey))
+            !string.IsNullOrEmpty(party.ShortTermGoal.TargetItemKey))
         {
             string wantedKey = party.ShortTermGoal.TargetItemKey;
             int carried = alive.Sum(m => m.Inventory.Count(i =>
@@ -52,19 +62,24 @@ public class ExpeditionBehavior : IPartyBehavior
                 }
             }
 
-            // 2. Pokud ne, potřebuje ji jako palivo některá budova v táboře? (nasbíráme rovnou 3 ks do zásoby)
+            // 2. Potřebuje ji jako palivo některý generátor? (doplníme sklad do rezervy 6 ks)
             if (stillNeeded == 0)
             {
                 var homeCamp = map?.GetChunk(party.HomeChunkX.Value, party.HomeChunkY.Value)?.Camp;
-                bool neededAsFuel = homeCamp != null && homeCamp.Structures.Any(s =>
-                    s.Integrity > 0 &&
-                    (BlueprintDatabase.Get(s.BlueprintId)?.Components
-                        .OfType<PowerGridComponent>()
-                        .Any(p => string.Equals(p.FuelItemKey, wantedKey, StringComparison.OrdinalIgnoreCase)) ?? false));
-
-                if (neededAsFuel)
+                if (homeCamp != null && string.Equals(homeCamp.GetLowFuelItemKey(minReserve: 6), wantedKey, StringComparison.OrdinalIgnoreCase))
                 {
-                    stillNeeded = 3;
+                    int inStorage = homeCamp.Storage.Count(i => string.Equals(i.ItemKey, wantedKey, StringComparison.OrdinalIgnoreCase));
+                    stillNeeded = Math.Max(0, 6 - inStorage);
+                }
+            }
+
+            // 3. Potřebuje ji jako vstupní surovinu produkční budova (např. dřevo pro udírnu)?
+            if (stillNeeded == 0)
+            {
+                var homeCamp = map?.GetChunk(party.HomeChunkX.Value, party.HomeChunkY.Value)?.Camp;
+                if (homeCamp != null && string.Equals(homeCamp.GetMissingProducerInputKey(), wantedKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    stillNeeded = 6;
                 }
             }
 
@@ -72,6 +87,14 @@ public class ExpeditionBehavior : IPartyBehavior
             {
                 goalSatisfied = true;
             }
+        }
+        else if (party.ShortTermGoal.Type == ShortTermGoalType.Explore)
+        {
+            // Mírová výprava se vrací hned po objevení nového plánu nebo po max. 24 tazích v terénu
+            if (SeekingBlueprints && party.KnownBlueprints.Count > InitialKnownBlueprintsCount)
+                goalSatisfied = true;
+            else if (LaunchedAtTick > 0 && currentTick - LaunchedAtTick >= 24)
+                goalSatisfied = true;
         }
 
         bool needReturn = party.IsNearlyOverloaded
@@ -102,11 +125,21 @@ public class ExpeditionBehavior : IPartyBehavior
             ChunkType preferredBiome = Party.GetPreferredBiomeForMaterial(party.ShortTermGoal.TargetItemKey);
             var currentChunk = map.GetChunk(party.CurrentChunkX, party.CurrentChunkY);
 
-            // Výprava nikdy nesbírá na domovském chunku tábora
             if (currentChunk != null && currentChunk.Type == preferredBiome && !party.IsAtHome)
                 return;
 
             party.FindAndSetNearestChunk(map, preferredBiome, excludeHomeChunk: true);
+            return;
+        }
+
+        // Průzkum pro blueprinty míří přímo do velkých měst (jediné místo pro high-tech plány)
+        if (SeekingBlueprints)
+        {
+            var currentChunk = map.GetChunk(party.CurrentChunkX, party.CurrentChunkY);
+            if (currentChunk != null && currentChunk.Type == ChunkType.City && !party.IsAtHome)
+                return;
+
+            party.FindAndSetNearestChunk(map, ChunkType.City, excludeHomeChunk: true);
             return;
         }
 
@@ -209,6 +242,20 @@ public class NomadBehavior : IPartyBehavior
             return;
         }
 
+        // 2b. Usazená posádka (nebo zděděný oddíl) se vrátí zpět do svého tábora
+        if (party.IsSettled && !party.IsAtHome && alive.Count >= 3 && party.CurrentProject == null)
+        {
+            party.SetDestination(party.HomeChunkX!.Value, party.HomeChunkY!.Value);
+            party.ShortTermGoal = new ShortTermGoal
+            {
+                Type = ShortTermGoalType.ReturnToCamp,
+                TargetChunkX = party.HomeChunkX.Value,
+                TargetChunkY = party.HomeChunkY.Value,
+                DisplayText = $"Returning to camp [{party.HomeChunkX}, {party.HomeChunkY}]"
+            };
+            return;
+        }
+
         // 3. AKTIVNÍ VELKÝ PROJEKT
         if (party.LongTermGoal.Type == LongTermGoalType.BuildProject && party.CurrentProject != null)
         {
@@ -237,6 +284,42 @@ public class NomadBehavior : IPartyBehavior
                     DisplayText = party.LongTermGoal.Type == LongTermGoalType.RaidAndDominate
                         ? $"Hunting party at [{target.CurrentChunkX}, {target.CurrentChunkY}]"
                         : $"Heading to meet survivors at [{target.CurrentChunkX}, {target.CurrentChunkY}]"
+                };
+                return;
+            }
+        }
+
+        // 4b. Neusazení kočovníci vidí poblíž opuštěný tábor -> jdou ho obsadit
+        if (!party.IsSettled && alive.Count >= 2 && map != null)
+        {
+            Camp? nearestAbandoned = null;
+            int bestDist = 7; // max dosah 6 chunků
+
+            for (int x = 0; x < WorldMap.MAP_SIZE; x++)
+            {
+                for (int y = 0; y < WorldMap.MAP_SIZE; y++)
+                {
+                    var c = map.Chunks[x, y].Camp;
+                    if (c == null || !c.IsAbandoned || (c.Structures.Count == 0 && c.Storage.Count == 0)) continue;
+
+                    int dist = Math.Abs(x - party.CurrentChunkX) + Math.Abs(y - party.CurrentChunkY);
+                    if (dist < bestDist)
+                    {
+                        bestDist = dist;
+                        nearestAbandoned = c;
+                    }
+                }
+            }
+
+            if (nearestAbandoned != null)
+            {
+                party.SetDestination(nearestAbandoned.ChunkX, nearestAbandoned.ChunkY);
+                party.ShortTermGoal = new ShortTermGoal
+                {
+                    Type = ShortTermGoalType.TravelToProject,
+                    TargetChunkX = nearestAbandoned.ChunkX,
+                    TargetChunkY = nearestAbandoned.ChunkY,
+                    DisplayText = $"Heading to claim abandoned camp [{nearestAbandoned.ChunkX}, {nearestAbandoned.ChunkY}]"
                 };
                 return;
             }

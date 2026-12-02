@@ -23,6 +23,7 @@ BlueprintDatabase.Load();
 // 1. Inicializace herního světa
 WorldMap map = new WorldMap(12345);
 GameEngine engine = new GameEngine(map);
+var tickLock = new SemaphoreSlim(1, 1);
 Random rndStart = new Random();
 
 for (int i = 0; i < 16; i++)
@@ -83,6 +84,8 @@ app.MapGet("/api/state", () =>
                         isStaffed = s.IsStaffed,
                         isFunctional = s.IsFunctional,
                         hasFuel = s.HasFuel,
+                        fuelTicks = s.FuelTicksRemaining,
+                        fuelMaxTicks = s.FuelMaxTicks,
                         requiresStaffing = bp?.RequiresStaffing ?? false,
                         staffingRole = bp?.StaffingRole,
                         workers = s.AssignedWorkersCount,
@@ -109,6 +112,7 @@ app.MapGet("/api/state", () =>
                     powerConsumed = camp.Metrics.PowerConsumed,
                     coldStorage = camp.Metrics.ColdStorageLevel,
                     medicalLevel = camp.Metrics.MedicalLevel,
+                    isAbandoned = camp.IsAbandoned,
                     hygieneLevel = camp.Metrics.HygieneLevel,
                     bedCapacity = camp.Metrics.BedCapacity,
                     comfort = camp.Metrics.Comfort,
@@ -197,6 +201,7 @@ app.MapGet("/api/state", () =>
                     : m.CurrentState.ToString(),
                 weapon = m.EquippedWeapon != null ? $"{m.EquippedWeapon.Name} (+{m.EquippedWeapon.DamageBonus})" : "Unarmed",
                 armor = m.EquippedArmor != null ? $"{m.EquippedArmor.Name} (+{m.EquippedArmor.DefenseBonus})" : "None",
+                backpack = m.EquippedBackpack != null ? $"{m.EquippedBackpack.Name} (+{m.EquippedBackpack.CarryCapacityBonus} kg)" : "None",
                 memory = m.MemoryLog.Select(mem => new { tick = mem.Tick, type = mem.EventType, desc = mem.Description }),
                 relationships = m.Relationships.Values.Select(rel => new { targetName = rel.TargetName, trust = rel.Trust, respect = rel.Respect })
             })
@@ -223,6 +228,7 @@ app.MapPost("/api/toggle-llm", () =>
 
 app.MapPost("/api/tick", async (int count) =>
 {
+    await tickLock.WaitAsync();
     try
     {
         for (int i = 0; i < count; i++)
@@ -236,6 +242,10 @@ app.MapPost("/api/tick", async (int count) =>
         Console.WriteLine("=== CRASH V /api/tick ===");
         Console.WriteLine(ex.ToString());
         return Results.Problem(ex.Message);
+    }
+    finally
+    {
+        tickLock.Release();
     }
 });
 

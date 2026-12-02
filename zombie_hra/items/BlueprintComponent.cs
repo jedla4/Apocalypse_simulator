@@ -69,4 +69,5 @@ public class ItemOutputComponent : BlueprintComponent
     public int MaxDurability { get; set; } = 40;
     public int OutputCount { get; set; } = 1;
     public List<string> TreatsConditions { get; set; } = new();
+    public double CarryCapacityBonus { get; set; } = 0;
 }

@@ -4,7 +4,7 @@
     {
         // Parametry generování
         public const double Temperature = 0.75;
-        public const int MaxTokens = 300; // V angličtině stačí menší rezerva
+        public const int MaxTokens = 1024; // V angličtině stačí menší rezerva
         public const int RecentMemoriesCount = 5;
 
         public const string EncounterSystem =

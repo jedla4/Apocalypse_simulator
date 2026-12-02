@@ -38,17 +38,23 @@ namespace zombie_hra.Entity
         public List<HealthCondition> Conditions { get; } = new();
         public string? CauseOfDeath { get; set; } = null;
         public bool HasTrait(NpcTrait trait) => Traits.Contains(trait);
+        public BackpackItem? EquippedBackpack { get; set; }
 
-        public double MaxCarryWeight => 15.0 + (Stats.Strength * 0.5); // Např. Strength 10 = 20 kg, Strength 25 = 27.5 kg
+        public double MaxCarryWeight =>
+            15.0
+            + (Stats.Strength * 0.5)
+            + (EquippedBackpack != null && !EquippedBackpack.IsBroken ? EquippedBackpack.CarryCapacityBonus : 0.0);
 
         public double CurrentCarryWeight =>
             Inventory.Sum(i => i.Weight)
             + (EquippedWeapon?.Weight ?? 0.0)
-            + (EquippedArmor?.Weight ?? 0.0);
+            + (EquippedArmor?.Weight ?? 0.0)
+            + (EquippedBackpack?.Weight ?? 0.0);
 
         public double RemainingCarryWeight => Math.Max(0.0, MaxCarryWeight - CurrentCarryWeight);
 
         public bool CanCarry(Item item) => CurrentCarryWeight + item.Weight <= MaxCarryWeight;
+
 
         public bool TryAddItem(Item newItem, HashSet<string>? neededMaterialKeys = null)
         {
@@ -104,13 +110,29 @@ namespace zombie_hra.Entity
 
             if (item is ArmorItem a && (EquippedArmor == null || a.DefenseBonus > EquippedArmor.DefenseBonus))
                 return 85;
+            if (item is BackpackItem b && (EquippedBackpack == null || b.CarryCapacityBonus > EquippedBackpack.CarryCapacityBonus))
+                return 88;
+
+            if (item is BackpackItem)
+                return 30;
 
             if (item.Category == ItemCategory.Weapon || item.Category == ItemCategory.Armor)
                 return 30;
 
             return 10;
         }
+        public void EquipBackpack(BackpackItem backpack)
+        {
+            var old = EquippedBackpack;
+            Inventory.Remove(backpack);
+            EquippedBackpack = backpack;
+            if (old != null)
+            {
+                TryAddItem(old);
+            }
 
+            AddMemory(_currentTick, "EQUIP", $"I equipped a backpack: {backpack.Name} (+{backpack.CarryCapacityBonus} kg).");
+        }
         public void ProcessPersonalTick(WorldMap map, Party myParty, int globalTick)
         {
             if (CurrentState == EntityState.Dead) return;
@@ -201,7 +223,9 @@ namespace zombie_hra.Entity
                         sharedFood = candidate;
                         break;
                     }
-                    else if (ally.Role != PartyRole.Slave)
+                    else if (ally.Role != PartyRole.Slave &&
+                             (ally.Stats.Satiety > Stats.Satiety + 15 ||
+                              ally.Inventory.Count(i => i.Category == ItemCategory.Food) > 1))
                     {
                         ally.Inventory.Remove(candidate);
                         this.ModifyRelationship(ally, +15, +5);
@@ -436,7 +460,7 @@ namespace zombie_hra.Entity
         {
             // Priorita 1: Zastavit krvácení -> Priorita 2: Infekce/nemoc
             var targetCondition = Conditions
-                .Where(c => !c.IsTreated && (c.IsOpenWound || c.Type == ConditionType.Infection || c.Type == ConditionType.Illness))
+                .Where(c => !c.IsTreated && (c.IsOpenWound || c.Type == ConditionType.Fracture || c.Type == ConditionType.Infection || c.Type == ConditionType.Illness))
                 .OrderByDescending(c => c.IsOpenWound ? 100 + c.Severity : c.Severity)
                 .FirstOrDefault();
 
@@ -675,24 +699,26 @@ namespace zombie_hra.Entity
 
         public void EquipWeapon(WeaponItem weapon)
         {
-            if (EquippedWeapon != null)
-            {
-                TryAddItem(EquippedWeapon); // Vrátí starou zbraň do batohu
-            }
-            EquippedWeapon = weapon;
+            var old = EquippedWeapon;
             Inventory.Remove(weapon);
+            EquippedWeapon = weapon;
+            if (old != null)
+            {
+                TryAddItem(old);
+            }
 
             AddMemory(_currentTick, "EQUIP", $"I equipped a weapon: {weapon.Name}.");
         }
 
         public void EquipArmor(ArmorItem armor)
         {
-            if (EquippedArmor != null)
-            {
-                TryAddItem(EquippedArmor);
-            }
-            EquippedArmor = armor;
+            var old = EquippedArmor;
             Inventory.Remove(armor);
+            EquippedArmor = armor;
+            if (old != null)
+            {
+                TryAddItem(old);
+            }
 
             AddMemory(_currentTick, "EQUIP", $"I put on armor: {armor.Name}.");
         }
@@ -780,6 +806,24 @@ namespace zombie_hra.Entity
                 TryAddItem(EquippedArmor);
                 EquippedArmor = null;
                 Console.WriteLine($"[EQUIP] {Name} sundal/a rozbitou zbroj.");
+            }
+
+            // --- 3. HLEDÁNÍ NEJLEPŠÍHO BATOHU ---
+            var availableBackpacks = Inventory.OfType<BackpackItem>().Where(b => !b.IsBroken).ToList();
+
+            if (availableBackpacks.Count > 0)
+            {
+                var bestPackInBag = availableBackpacks.OrderByDescending(b => b.CarryCapacityBonus).First();
+
+                if (EquippedBackpack == null || EquippedBackpack.IsBroken || bestPackInBag.CarryCapacityBonus > EquippedBackpack.CarryCapacityBonus)
+                {
+                    EquipBackpack(bestPackInBag);
+                }
+            }
+            else if (EquippedBackpack != null && EquippedBackpack.IsBroken)
+            {
+                TryAddItem(EquippedBackpack);
+                EquippedBackpack = null;
             }
         }
         public bool HasUntreatedBleeding =>

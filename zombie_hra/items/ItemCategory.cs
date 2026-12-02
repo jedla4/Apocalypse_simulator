@@ -6,6 +6,7 @@
         Medical,
         Weapon,
         Armor,
-        Material
+        Material,
+        Utility
     }
 }

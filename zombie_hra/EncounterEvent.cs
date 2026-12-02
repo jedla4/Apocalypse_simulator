@@ -45,6 +45,11 @@ namespace zombie_hra
                 SimulationLog.Add("SYSTEM", $"[OFFLINE AI - {decision.Action}] {decision.Reason}", TriggeredAtTick);
             }
 
+            if (decision.Action == "ALLY" && (PartyA.ParentPartyId.HasValue || PartyB.ParentPartyId.HasValue))
+            {
+                decision.Action = "TRADE";
+            }
+
             switch (decision.Action)
             {
                 case "ATTACK":
@@ -401,6 +406,12 @@ namespace zombie_hra
 
         private void SeparateParties(GameEngine engine, Party stayingParty, Party leavingParty)
         {
+            // Pokud jedna ze skupin sedí doma ve vlastním táboře, odchází vždy návštěvník
+            if (leavingParty.IsAtHome && !stayingParty.IsAtHome)
+            {
+                (stayingParty, leavingParty) = (leavingParty, stayingParty);
+            }
+
             foreach (var m in stayingParty.Members.Where(m => m.CurrentState != EntityState.Dead))
             {
                 m.CurrentState = EntityState.Exploring;
@@ -422,13 +433,20 @@ namespace zombie_hra
             }
         }
 
-
         private void ResolveAlliance(GameEngine engine, Party partyA, Party partyB, string reason)
         {
+            // Usazená skupina má přednost jako hostitel aliance, aby nedošlo k opuštění jejího tábora
+            if (!partyA.IsSettled && partyB.IsSettled)
+            {
+                (partyA, partyB) = (partyB, partyA);
+            }
+
             var aliveA = partyA.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
             var aliveB = partyB.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
             var leaderA = aliveA.First();
             var leaderB = aliveB.First();
+
+            partyA.KnownBlueprints.UnionWith(partyB.KnownBlueprints);
 
             foreach (var member in aliveA)
             {

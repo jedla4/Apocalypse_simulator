@@ -17,7 +17,13 @@ public class Camp
     public List<CampStructure> Structures { get; } = new();
     public CampMetrics Metrics { get; private set; } = new();
     public Dictionary<Guid, CampRole> Roster { get; } = new();
-    public int LastCaravanTick { get; set; } = -25;
+    public int LastCaravanTick { get; set; } = -50;
+    public int LastRaidTick { get; set; } = -30;
+    public bool IsAbandoned { get; private set; } = false;
+    public int? AbandonedAtTick { get; private set; } = null;
+    public int LastScoutExpeditionTick { get; set; } = -50;
+    private string _lastRosterSignature = "";
+
     public Camp(string name, int chunkX, int chunkY, Guid ownerPartyId, int currentTick)
     {
         Name = name;
@@ -48,14 +54,158 @@ public class Camp
         if (HasStructure(blueprintId)) return;
 
         var bp = BlueprintDatabase.Get(blueprintId);
+
+        // Pokud jde o upgrade, odstraníme původní starší budovu
+        if (bp != null && !string.IsNullOrEmpty(bp.ReplacesStructureId))
+        {
+            var oldStructure = Structures.FirstOrDefault(s =>
+                string.Equals(s.BlueprintId, bp.ReplacesStructureId, StringComparison.OrdinalIgnoreCase));
+
+            if (oldStructure != null)
+            {
+                Structures.Remove(oldStructure);
+            }
+        }
+
+        var fueledGrid = bp?.Components
+            .OfType<PowerGridComponent>()
+            .FirstOrDefault(p => !string.IsNullOrEmpty(p.FuelItemKey) && p.FuelIntervalTicks > 0);
+
         var structure = new CampStructure(blueprintId)
         {
-            IsStaffed = !(bp?.RequiresStaffing ?? false)
+            IsStaffed = !(bp?.RequiresStaffing ?? false),
+            FuelMaxTicks = fueledGrid?.FuelIntervalTicks ?? 0,
+            FuelTicksRemaining = fueledGrid?.FuelIntervalTicks ?? 0
         };
 
         Structures.Add(structure);
         RecalculateMetrics();
     }
+
+    /// <summary>
+    /// Vrátí true jen tehdy, pokud se změnil stav posádky, budov nebo potřeb tábora a má smysl přepočítat role.
+    /// </summary>
+    public bool HasRosterStateChanged(Party? owner, List<Party> allParties)
+    {
+        bool ownerAtHome = owner != null && owner.IsAtHome;
+        int aliveAtHome = owner?.Members.Count(m => m.CurrentState != EntityState.Dead) ?? 0;
+        int injuredAtHome = owner?.Members.Count(m => m.CurrentState != EntityState.Dead && (m.Conditions.Count > 0 || m.Stats.Blood < 85)) ?? 0;
+        bool hasUnassigned = ownerAtHome && owner!.Members.Any(m => m.CurrentState != EntityState.Dead && GetRole(m.Id) == CampRole.Unassigned);
+
+        int factionSize = owner != null
+            ? allParties.Where(p => p.IsSameFactionAs(owner)).Sum(p => p.Members.Count(m => m.CurrentState != EntityState.Dead))
+            : 0;
+
+        string? projectId = owner?.CurrentProject?.BlueprintId;
+        bool projectNeedsMats = false;
+        if (owner?.CurrentProject != null && projectId != null)
+        {
+            var bp = BlueprintDatabase.Get(projectId);
+            if (bp != null)
+                projectNeedsMats = owner.CurrentProject.GetMissingMaterials(bp).Count > 0;
+        }
+
+        bool lowFuel = GetLowFuelItemKey() != null;
+        bool lowInput = GetMissingProducerInputKey() != null;
+        bool lowFood = Storage.Count(i => i.Category == ItemCategory.Food) < Math.Max(1, factionSize) * 2;
+        int unfueledCount = Structures.Count(s => !s.HasFuel && s.Integrity > 0);
+
+        string signature = $"{owner?.Id}|{ownerAtHome}|{aliveAtHome}|{factionSize}|{injuredAtHome}|{Structures.Count}|{unfueledCount}|{projectId}|{projectNeedsMats}|{lowFuel}|{lowInput}|{lowFood}";
+
+        if (hasUnassigned || signature != _lastRosterSignature)
+        {
+            _lastRosterSignature = signature;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Vrátí důvod akutního nedostatku zásob v táboře, nebo null pokud je vše pokryto.
+    /// </summary>
+    public string? GetActiveLogisticsShortage(Party owner)
+    {
+        if (GetLowFuelItemKey() != null) return "fuel";
+
+        if (owner.CurrentProject != null)
+        {
+            var bp = BlueprintDatabase.Get(owner.CurrentProject.BlueprintId);
+            if (bp != null && owner.CurrentProject.GetMissingMaterials(bp).Count > 0)
+                return "project_materials";
+        }
+
+        if (GetMissingProducerInputKey() != null) return "producer_input";
+
+        int aliveCount = owner.Members.Count(m => m.CurrentState != EntityState.Dead);
+        if (Storage.Count(i => i.Category == ItemCategory.Food) < aliveCount * 2)
+            return "food";
+
+        return null;
+    }
+
+    /// <summary>
+    /// Vrátí true, pokud je tábor připraven zvážit proaktivní nájezd nebo mírový průzkum.
+    /// </summary>
+    public bool CanConsiderOpportunityDispatch(Party owner, int currentTick)
+    {
+        var alive = owner.Members.Where(m => m.CurrentState != EntityState.Dead).ToList();
+        if (alive.Count < 4) return false;
+
+        var leader = alive.FirstOrDefault(m => m.Role == PartyRole.Leader) ?? alive.First();
+        bool isAggressive = owner.Governance == GovernanceType.Autocracy
+            || owner.LongTermGoal.Type == LongTermGoalType.RaidAndDominate
+            || leader.HasTrait(NpcTrait.Ruthless);
+
+        bool raidReady = isAggressive && (currentTick - LastRaidTick >= 30);
+        bool scoutReady = alive.Count >= 5 && (currentTick - LastScoutExpeditionTick >= 25);
+
+        return raidReady || scoutReady;
+    }
+
+    /// <summary>
+    /// Vrátí ItemKey paliva, pokud některému generátoru došlo palivo nebo rezerva ve skladu klesla pod minReserve.
+    /// </summary>
+    public string? GetLowFuelItemKey(int minReserve = 3)
+    {
+        foreach (var s in Structures.Where(x => x.Integrity > 0))
+        {
+            var fueledGrid = BlueprintDatabase.Get(s.BlueprintId)?
+                .Components.OfType<PowerGridComponent>()
+                .FirstOrDefault(p => !string.IsNullOrEmpty(p.FuelItemKey) && p.FuelIntervalTicks > 0);
+
+            if (fueledGrid == null) continue;
+
+            int inStorage = Storage.Count(i => string.Equals(i.ItemKey, fueledGrid.FuelItemKey, StringComparison.OrdinalIgnoreCase));
+            if (!s.HasFuel || inStorage < minReserve)
+                return fueledGrid.FuelItemKey;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Vrátí ItemKey vstupní suroviny, která dochází některé obsluhované produkční budově (např. dřevo pro udírnu).
+    /// </summary>
+    public string? GetMissingProducerInputKey()
+    {
+        foreach (var s in Structures.Where(x => x.Integrity > 0 && x.IsStaffed))
+        {
+            var bp = BlueprintDatabase.Get(s.BlueprintId);
+            if (bp == null) continue;
+
+            foreach (var prod in bp.Components.OfType<ProducerComponent>())
+            {
+                foreach (var req in prod.InputMaterials)
+                {
+                    int have = Storage.Count(i => string.Equals(i.ItemKey, req.Key, StringComparison.OrdinalIgnoreCase));
+                    if (have < Math.Max(4, req.Value * 4))
+                        return req.Key;
+                }
+            }
+        }
+        return null;
+    }
+
     /// <summary>
     /// Rozdělí volné lidi doma do obsluhovaných budov (každý člověk max. 1 budovu).
     /// 1. průchod: obsadí každou budovu alespoň 1 člověkem. 2. průchod: doplní do MaxWorkers.
@@ -308,11 +458,17 @@ public class Camp
     /// <summary>
     /// Spotřebovává palivo u generátorů (např. diesel_generator). Bez paliva se zdroj vypne.
     /// </summary>
-    public void ProcessPowerUpkeep(int currentTick)
+    public bool ProcessPowerUpkeep(int currentTick)
     {
+        int prevProduced = Metrics.PowerProduced;
+        int prevConsumed = Metrics.PowerConsumed;
+        bool anyFuelStateToggled = false;
+
+        bool anyGeneratorOutOfFuel = Structures.Any(s => s.Integrity > 0 && !s.HasFuel);
+
         int neededPower = Structures
-    .Where(s => s.Integrity > 0 && s.IsStaffed)
-    .Sum(s => BlueprintDatabase.Get(s.BlueprintId)?.Components.OfType<PowerGridComponent>().Sum(p => p.Consumes) ?? 0);
+            .Where(s => s.Integrity > 0 && (s.IsStaffed || anyGeneratorOutOfFuel))
+            .Sum(s => BlueprintDatabase.Get(s.BlueprintId)?.Components.OfType<PowerGridComponent>().Sum(p => p.Consumes) ?? 0);
 
         int renewablePower = Structures
             .Where(s => s.Integrity > 0 && s.IsStaffed)
@@ -326,12 +482,7 @@ public class Camp
                     .Sum(p => p.Produces * mult);
             });
 
-        // Pokud nic nežere proud (nebo vše utáhnou soláry/vodní elektrárna), generátor zůstane ve standby a nepálí palivo
-        if (neededPower <= renewablePower)
-        {
-            RecalculateMetrics();
-            return;
-        }
+        bool needsGenerator = neededPower > renewablePower;
 
         foreach (var s in Structures.Where(x => x.Integrity > 0 && x.IsStaffed))
         {
@@ -348,33 +499,144 @@ public class Camp
                 continue;
             }
 
-            // Pokud běží, palivo pálí jen v intervalu; pokud stojí bez paliva, každý tah zkusí nastartovat
-            bool needsFuelNow = !s.HasFuel || (currentTick % fueledGrid.FuelIntervalTicks == 0);
-            if (!needsFuelNow) continue;
+            s.FuelMaxTicks = fueledGrid.FuelIntervalTicks;
 
-            var fuelItem = Storage.FirstOrDefault(i => string.Equals(i.ItemKey, fueledGrid.FuelItemKey, StringComparison.OrdinalIgnoreCase));
-            if (fuelItem != null)
+            if (!needsGenerator) continue;
+
+            if (s.FuelTicksRemaining > 0)
+                s.FuelTicksRemaining--;
+
+            if (s.FuelTicksRemaining <= 0)
             {
-                Storage.Remove(fuelItem);
-                if (!s.HasFuel)
+                var fuelItem = Storage.FirstOrDefault(i =>
+                    string.Equals(i.ItemKey, fueledGrid.FuelItemKey, StringComparison.OrdinalIgnoreCase));
+
+                if (fuelItem != null)
                 {
-                    SimulationLog.Add("CAMP", $"{bp.Name} in {Name} was refueled and restarted.", currentTick);
+                    Storage.Remove(fuelItem);
+                    s.FuelTicksRemaining = fueledGrid.FuelIntervalTicks;
+                    if (!s.HasFuel)
+                    {
+                        SimulationLog.Add("CAMP", $"{bp.Name} in {Name} was refueled and restarted.", currentTick);
+                        anyFuelStateToggled = true;
+                    }
+                    s.HasFuel = true;
                 }
-                s.HasFuel = true;
+                else
+                {
+                    if (s.HasFuel)
+                    {
+                        SimulationLog.Add("CAMP", $"{bp.Name} in {Name} ran out of {fueledGrid.FuelItemKey} and shut down!", currentTick);
+                        anyFuelStateToggled = true;
+                    }
+                    s.HasFuel = false;
+                }
             }
             else
             {
-                if (s.HasFuel)
-                {
-                    SimulationLog.Add("CAMP", $"{bp.Name} in {Name} ran out of {fueledGrid.FuelItemKey} and shut down!", currentTick);
-                }
-                s.HasFuel = false;
+                s.HasFuel = true;
+            }
+        }
+
+        RecalculateMetrics();
+        return anyFuelStateToggled || Metrics.PowerProduced != prevProduced || Metrics.PowerConsumed != prevConsumed;
+    }
+
+    public void ClaimBy(Party newOwner, int currentTick)
+    {
+        var leader = newOwner.Members.FirstOrDefault(m => m.CurrentState != EntityState.Dead);
+        string oldName = Name;
+
+        IsAbandoned = false;
+        AbandonedAtTick = null;
+        OwnerPartyId = newOwner.Id;
+        Roster.Clear();
+
+        if (leader != null)
+            Name = $"{leader.Name}'s Camp";
+
+        newOwner.HomeChunkX = ChunkX;
+        newOwner.HomeChunkY = ChunkY;
+        newOwner.HomeCampId = Id;
+
+        if (newOwner.CurrentProject != null &&
+            (newOwner.CurrentProject.TargetChunkX != ChunkX || newOwner.CurrentProject.TargetChunkY != ChunkY))
+        {
+            newOwner.CurrentProject = null;
+        }
+
+        RecalculateMetrics();
+        SimulationLog.Add("CAMP", $"{leader?.Name ?? "Survivors"}'s party claimed abandoned camp '{oldName}' at [{ChunkX}, {ChunkY}] (now {Name}, {Structures.Count} structure(s), {Storage.Count} item(s))!", currentTick);
+    }
+    /// <summary>
+    /// Označí tábor jako opuštěný (všichni majitelé zemřeli).
+    /// </summary>
+    public void MarkAbandoned(int currentTick)
+    {
+        if (IsAbandoned) return;
+
+        IsAbandoned = true;
+        AbandonedAtTick = currentTick;
+        OwnerPartyId = Guid.Empty;
+        Roster.Clear();
+        AssignWorkersToStructures(null);
+
+        SimulationLog.Add("CAMP", $"{Name} at [{ChunkX}, {ChunkY}] has been abandoned.", currentTick);
+    }
+
+    /// <summary>
+    /// Opuštěné budovy postupně chátrají, dokud je někdo neobsadí a neopraví.
+    /// </summary>
+    public void ProcessAbandonedDecay(int currentTick)
+    {
+        if (!IsAbandoned || currentTick % 10 != 0) return;
+
+        for (int i = Structures.Count - 1; i >= 0; i--)
+        {
+            Structures[i].Integrity = Math.Max(0, Structures[i].Integrity - 3);
+            if (Structures[i].Integrity == 0)
+            {
+                var bp = BlueprintDatabase.Get(Structures[i].BlueprintId);
+                SimulationLog.Add("CAMP", $"{bp?.Name ?? Structures[i].BlueprintId} collapsed in abandoned {Name}.", currentTick);
+                Structures.RemoveAt(i);
             }
         }
 
         RecalculateMetrics();
     }
+    /// <summary>
+    /// Vrátí true, pokud v táboře už stojí novější verze dané budovy (přímá nebo přes celý řetězec).
+    /// </summary>
+    public bool HasBetterReplacement(string blueprintId)
+    {
+        foreach (var s in Structures)
+        {
+            var cursor = BlueprintDatabase.Get(s.BlueprintId);
+            int guard = 0;
+            while (cursor != null && !string.IsNullOrEmpty(cursor.ReplacesStructureId) && guard++ < 10)
+            {
+                if (string.Equals(cursor.ReplacesStructureId, blueprintId, StringComparison.OrdinalIgnoreCase))
+                    return true;
 
+                cursor = BlueprintDatabase.Get(cursor.ReplacesStructureId);
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Ověří, zda lze budovu postavit (buď je volný slot, nebo jde o upgrade existující budovy).
+    /// </summary>
+    public bool CanBuildStructure(Blueprint bp, int factionSize)
+    {
+        if (HasStructure(bp.Id)) return false;
+        if (HasBetterReplacement(bp.Id)) return false;
+
+        bool isUpgrade = !string.IsNullOrEmpty(bp.ReplacesStructureId) && HasStructure(bp.ReplacesStructureId);
+        if (isUpgrade) return true;
+
+        return Structures.Count < GetMaxStructures(factionSize);
+    }
     /// <summary>
     /// Odpočítává trvanlivost jídla ve skladu podle úrovně chlazení (ColdStorageLevel).
     /// </summary>
@@ -737,11 +999,17 @@ public class Camp
                 projectNeedsMaterials = ownerParty.CurrentProject.GetMissingMaterials(bp).Count > 0;
         }
 
+        bool needsFuel = GetLowFuelItemKey() != null;
+        bool needsProducerInput = GetMissingProducerInputKey() != null;
+        bool needsExpedition = projectNeedsMaterials || needsFuel || needsProducerInput || foodLow;
+
         int targetFarmers = foodLow
             ? Math.Max(1, (int)Math.Ceiling(totalFactionSize / 2.5))
             : Math.Max(1, totalFactionSize / 3);
         int targetCrafters = hasActiveProject && !projectNeedsMaterials ? Math.Max(2, totalFactionSize / 3) : 1;
-        int targetLooters = totalFactionSize >= 5 ? 2 : (totalFactionSize >= 3 ? 1 : 0);
+        int targetLooters = needsExpedition
+            ? (totalFactionSize >= 5 ? 2 : (totalFactionSize >= 3 ? 1 : 0))
+            : 0;
         int targetGuards = totalFactionSize >= 5 ? (ownerParty.Governance == GovernanceType.Autocracy ? 1 : 2) : (totalFactionSize >= 4 ? 1 : 0);
 
         void AssignBest(CampRole role, int count, Func<NpcEntity, int> scoreFunc)
@@ -760,12 +1028,31 @@ public class Camp
         // Jídlo má vždy přednost před zbytkem
         AssignBest(CampRole.Farmer, targetFarmers, m => m.Skills.Medicine * 2 + m.Skills.Crafting + m.Stats.Strength / 10);
         AssignBest(CampRole.Crafter, targetCrafters, m => m.Skills.Crafting * 3 + m.Stats.Intelligence / 10);
-        AssignBest(CampRole.Looter, targetLooters, m => m.Skills.Scavenging * 3 + m.Skills.Combat + (m.CanGoOnExpedition ? 5 : -25));
+
+        if (targetLooters > 0)
+        {
+            int alreadyLooters = Roster.Count(kv => kv.Value == CampRole.Looter && factionIds.Contains(kv.Key));
+            int neededLooters = Math.Max(0, targetLooters - alreadyLooters);
+
+            var pickedLooters = pool
+                .Where(m => m.CanGoOnExpedition)
+                .OrderByDescending(m => m.Skills.Scavenging * 3 + m.Skills.Combat)
+                .Take(neededLooters)
+                .ToList();
+
+            foreach (var npc in pickedLooters)
+            {
+                Roster[npc.Id] = CampRole.Looter;
+                pool.Remove(npc);
+            }
+        }
+
         AssignBest(CampRole.Guard, targetGuards, m => m.GetCombatPower() + m.Skills.Medicine * 4);
 
         foreach (var leftover in pool)
         {
-            if (leftover.Skills.Scavenging >= 4) Roster[leftover.Id] = CampRole.Looter;
+            if (needsExpedition && leftover.Skills.Scavenging >= 4 && leftover.CanGoOnExpedition)
+                Roster[leftover.Id] = CampRole.Looter;
             else if (leftover.Skills.Crafting >= 4) Roster[leftover.Id] = CampRole.Crafter;
             else if (leftover.Skills.Combat >= 4) Roster[leftover.Id] = CampRole.Guard;
             else Roster[leftover.Id] = CampRole.Farmer;
